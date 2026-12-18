@@ -13,8 +13,12 @@ export interface LocationFix {
 
 /** Stop early once the fix is this good. */
 const GOOD_ENOUGH_M = 15;
-/** Never watch longer than this. */
-const MAX_WATCH_MS = 20_000;
+/**
+ * Never watch longer than this. A phone browser's first GPS fix can take 30–60 s from cold
+ * (Google Maps keeps GPS warm, a web page can't), and until then only a Wi-Fi/cell fix of
+ * ±100–200 m arrives. 20 s often stopped on that rough fix, so give GPS time to arrive.
+ */
+const MAX_WATCH_MS = 60_000;
 const GOOD_FIX_M = 25;
 
 export function fixQuality(accuracyM: number): FixQuality {
