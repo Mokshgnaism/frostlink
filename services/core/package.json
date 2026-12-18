@@ -11,7 +11,9 @@
     "sam:deploy:dev": "sam deploy --config-env default"
   },
   "dependencies": {
-    "@frostlink/backend": "workspace:*"
+    "@aws-lambda-powertools/logger": "2.37.0",
+    "@frostlink/backend": "workspace:*",
+    "@frostlink/shared": "workspace:*"
   },
   "devDependencies": {
     "@types/aws-lambda": "8.10.165",
