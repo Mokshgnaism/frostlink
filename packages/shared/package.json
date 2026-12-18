@@ -1,0 +1,16 @@
+{
+  "name": "@frostlink/shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Code shared by the web app and every Lambda: types, enums, Zod schemas, error codes. No AWS SDK, no React. Owner: P2 (started by P1 with its own pieces, with the maintainer's OK).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}
