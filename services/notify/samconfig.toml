@@ -1,0 +1,25 @@
+# SAM settings for the notify stack. Personal overrides go in samconfig.local.toml (git-ignored).
+version = 0.1
+
+[default.global.parameters]
+region = "ap-south-1"
+
+[default.build.parameters]
+cached = true
+parallel = true
+
+[default.deploy.parameters]
+stack_name = "frostlink-notify-dev"
+capabilities = "CAPABILITY_IAM CAPABILITY_AUTO_EXPAND"
+resolve_s3 = true
+confirm_changeset = false
+fail_on_empty_changeset = false
+# Add EventsStreamArn=<arn> once P2's Events table exists (README.md, "Connect the core").
+parameter_overrides = "Stage=dev"
+
+[prod.deploy.parameters]
+stack_name = "frostlink-notify-prod"
+capabilities = "CAPABILITY_IAM CAPABILITY_AUTO_EXPAND"
+resolve_s3 = true
+confirm_changeset = true
+parameter_overrides = "Stage=prod"

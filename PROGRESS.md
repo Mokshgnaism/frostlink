@@ -54,6 +54,7 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 | `GET /areas` | P1 | ✅ deployed, live-checked | #7 |
 | `Idempotency-Key` replay in `withApi` | P1 | ⏳ | |
 | `/reports*`, `/incidents/*`, `/photo-links`, `/manager/queue`, `/manager/incidents/*`, notify stack | P2, P3 | ⏳ | |
+| Notify stack: notifier, `POST /live/ticket`, `GET /inbox`, WebSocket `$connect`/`$disconnect`/`$default`, bus + archive, SQS + DLQ, Pipe | P3 | 🚧 built, 31 unit tests (`NOT-2`…`NOT-7`) pass; **not deployed** (no AWS/SAM CLI on P3's machine); Pipe waits for the Events stream ARN (P2) | `feature/notify-stack` |
 
 ## 4. Deployed (dev, `ap-south-1`, account `926095813520`)
 
@@ -80,6 +81,9 @@ Newest first. Add every problem that cost more than ten minutes, so nobody hits 
 
 | When | Problem | Fix or workaround |
 | --- | --- | --- |
+| 18 Dec | An EventBridge Pipe input template can't unmarshal the DynamoDB-typed `notify` list (`{"L":[{"M":…}]}`) | The Pipe forwards the whole stream record; the notifier unmarshals `NewImage` with `@aws-sdk/util-dynamodb` (`services/notify/src/adapters/outbox-message.ts`) |
+| 18 Dec | Stopping the notifier for test 11 by setting its concurrency to 0 would push throttled messages into the DLQ | Disable the notifier's SQS event source mapping instead (`services/notify/README.md`) |
+| 18 Dec | Node 26 ships without corepack, so `corepack pnpm` fails | `npx -y pnpm@10.34.10 <command>` |
 | 18 Dec | **Cognito `sub`s are not RFC 4122 UUIDs** (e.g. `b1839daa-9071-7084-f272-…`), so `z.uuid()` refused every real user ID: all `/{userId}` routes returned 400. Unit tests missed it because they used textbook UUIDs; the live smoke test caught it | `UserIdSchema` is now `z.guid()`, with a regression test using a real sub. **Never use `z.uuid()` for user IDs** |
 | 18 Dec | `sam` and `aws` not on PATH in the agent's Bash/PowerShell | Prepend `C:\Program Files\Amazon\AWSSAMCLI\bin` and `%LOCALAPPDATA%\Programs\Amazon\AWSCLIV2` to PATH |
 | 18 Dec | `sam deploy` once failed with "Could not connect to the endpoint URL" | Network blip; a retry worked |

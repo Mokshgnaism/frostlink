@@ -287,6 +287,8 @@ Tables are split by **who may read them**, not only by entity. Two tables hold p
 | **Inbox** | `pk=USER#id`, `sk=<eventUlid>` | `attribute_not_exists(sk)` on write → one entry per event per user (`NOT-5`); ULIDs sort by time |
 | **Connections** | `pk=USER#id`, `sk=CONN#id` \| `TICKET#id` | Tickets TTL 60 s; connections TTL 2 h (API Gateway's own limit) |
 
+> **As built (P3, 18 Dec):** `$connect` knows only the ticket and `$disconnect` only the connection ID, so tickets are stored as `pk=TICKET#<sha256 of ticket>`, `sk=TICKET` (never the ticket itself), and each connection also has a reverse item `pk=CONN#<id>`, `sk=CONN` → `userId`. TTL attribute `expiresAt` (epoch seconds). See `services/notify/src/adapters/dynamo-connection-store.ts`.
+
 ### 5.3 Location rounding (`SAF-3`)
 
 Rounded position = centre of a fixed 0.005° grid cell (≈ 550 m × 500 m in north India). **Snapping, never random jitter**: jitter re-drawn per request can be averaged back to the true point.

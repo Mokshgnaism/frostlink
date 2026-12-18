@@ -104,6 +104,40 @@ importers:
         specifier: 0.28.2
         version: 0.28.2
 
+  services/notify:
+    dependencies:
+      '@aws-lambda-powertools/logger':
+        specifier: 2.37.0
+        version: 2.37.0
+      '@aws-sdk/client-apigatewaymanagementapi':
+        specifier: 3.1193.0
+        version: 3.1193.0
+      '@aws-sdk/client-dynamodb':
+        specifier: 3.1193.0
+        version: 3.1193.0
+      '@aws-sdk/lib-dynamodb':
+        specifier: 3.1193.0
+        version: 3.1193.0
+      '@aws-sdk/util-dynamodb':
+        specifier: 3.996.11
+        version: 3.996.11(@aws-sdk/client-dynamodb@3.1193.0)
+      '@frostlink/backend':
+        specifier: workspace:*
+        version: link:../../packages/backend
+      '@frostlink/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/aws-lambda':
+        specifier: 8.10.165
+        version: 8.10.165
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+
 packages:
 
   '@aws-lambda-powertools/commons@2.37.0':
@@ -119,6 +153,10 @@ packages:
         optional: true
       '@middy/core':
         optional: true
+
+  '@aws-sdk/client-apigatewaymanagementapi@3.1193.0':
+    resolution: {integrity: sha512-I/QWLMWafNVxBbRUPH1p8YiiPIiNxoC1w8zxxML4UHiitZSPQp3dyD/T1tgEDIYZYncGrxVL61TCDX6AlFSw4A==}
+    engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-cognito-identity-provider@3.1193.0':
     resolution: {integrity: sha512-TtTfXjbEPZrGydmPVLwna1U7JFCclx00e1pU7pGisGkd4NBH2Anv2N6AVZeYJaLGSzhfib4ZLJ94sMK3Nnk3WA==}
@@ -1236,6 +1274,17 @@ snapshots:
   '@aws-lambda-powertools/logger@2.37.0':
     dependencies:
       '@aws-lambda-powertools/commons': 2.37.0
+
+  '@aws-sdk/client-apigatewaymanagementapi@3.1193.0':
+    dependencies:
+      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/credential-provider-node': 3.973.2
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.43.2
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
 
   '@aws-sdk/client-cognito-identity-provider@3.1193.0':
     dependencies:

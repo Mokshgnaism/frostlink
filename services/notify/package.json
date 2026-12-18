@@ -1,0 +1,27 @@
+{
+  "name": "@frostlink/notify",
+  "version": "0.0.0",
+  "private": true,
+  "description": "FrostLink notify stack: event bus, notifier, inbox and live connection (SAM). Owner: P3",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "node build.mjs",
+    "sam:build": "node build.mjs && sam build",
+    "sam:deploy:dev": "sam deploy --config-env default"
+  },
+  "dependencies": {
+    "@aws-lambda-powertools/logger": "2.37.0",
+    "@aws-sdk/client-apigatewaymanagementapi": "3.1193.0",
+    "@aws-sdk/client-dynamodb": "3.1193.0",
+    "@aws-sdk/lib-dynamodb": "3.1193.0",
+    "@aws-sdk/util-dynamodb": "3.996.11",
+    "@frostlink/backend": "workspace:*",
+    "@frostlink/shared": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "8.10.165",
+    "esbuild": "0.28.2"
+  }
+}

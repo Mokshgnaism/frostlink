@@ -1,0 +1,521 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  FrostLink notify stack (design §4.1, §6.10): Events stream -> Pipe -> EventBridge bus (+ archive)
+  -> SQS (+ DLQ) -> notifier -> Inbox + one WebSocket push. Plus POST /live/ticket, GET /inbox and
+  the WebSocket API. The core never calls this stack (NOT-1). Code owner: P3; infra review: P1.
+
+Parameters:
+  Stage:
+    Type: String
+    AllowedValues: [dev, prod]
+    Default: dev
+  EventsStreamArn:
+    Type: String
+    Default: ''
+    Description: >
+      Stream ARN of the core's Events table (P2). Empty until that table exists; the Pipe is
+      created only when this is set.
+  UsersTableName:
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /frostlink/dev/users-table-name
+    Description: SSM parameter written by the core stack
+  UserPoolId:
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /frostlink/dev/user-pool-id
+  WebClientId:
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /frostlink/dev/web-client-id
+  TestClientId:
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /frostlink/dev/test-client-id
+    Description: Dev only. In prod, point it at the web client parameter.
+  WebAppOrigin:
+    Type: String
+    Default: http://localhost:5173
+
+Conditions:
+  IsDev: !Equals [!Ref Stage, dev]
+  HasEventsStream: !Not [!Equals [!Ref EventsStreamArn, '']]
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [arm64]
+    MemorySize: 256
+    Timeout: 10
+    Tracing: Active
+    Environment:
+      Variables:
+        STAGE: !Ref Stage
+        POWERTOOLS_SERVICE_NAME: frostlink-notify
+        NODE_OPTIONS: --enable-source-maps
+
+Resources:
+  # ---------------------------------------------------------------- Tables (design §5.2)
+
+  # pk USER#<sub>, sk <event ULID>. One entry per event per user (NOT-5).
+  InboxTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub frostlink-${Stage}-inbox
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+
+  # Tickets (TICKET#<hash>), connections by user (USER#<sub> / CONN#<id>) and by id (CONN#<id>).
+  ConnectionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub frostlink-${Stage}-connections
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+
+  # ---------------------------------------------------------------- Event path (NOT-1)
+
+  EventBus:
+    Type: AWS::Events::EventBus
+    Properties:
+      Name: !Sub frostlink-${Stage}
+
+  # Replaying the archive must create no new inbox entries (NOT-5, design §6.10).
+  EventArchive:
+    Type: AWS::Events::Archive
+    Properties:
+      ArchiveName: !Sub frostlink-${Stage}-events
+      SourceArn: !GetAtt EventBus.Arn
+      RetentionDays: 7
+
+  NotifyDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub frostlink-${Stage}-notify-dlq
+      MessageRetentionPeriod: 1209600
+
+  NotifyQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub frostlink-${Stage}-notify
+      VisibilityTimeout: 60 # 6 x the notifier's timeout
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt NotifyDeadLetterQueue.Arn
+        maxReceiveCount: 3
+
+  CoreEventsRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub frostlink-${Stage}-core-events
+      EventBusName: !Ref EventBus
+      EventPattern:
+        source: [frostlink.core]
+      Targets:
+        - Id: notify-queue
+          Arn: !GetAtt NotifyQueue.Arn
+
+  NotifyQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref NotifyQueue]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: events.amazonaws.com }
+            Action: sqs:SendMessage
+            Resource: !GetAtt NotifyQueue.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !GetAtt CoreEventsRule.Arn
+
+  NotifyDeadLetterAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub frostlink-${Stage}-notify-dlq-not-empty
+      AlarmDescription: Events the notifier failed 3 times (or the Pipe could not deliver)
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt NotifyDeadLetterQueue.QueueName
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+
+  # Events table stream (INSERT only) -> bus. Created once P2's Events table exists.
+  EventsPipeRole:
+    Type: AWS::IAM::Role
+    Condition: HasEventsStream
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: pipes.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: events-stream-to-bus
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:DescribeStream
+                  - dynamodb:GetRecords
+                  - dynamodb:GetShardIterator
+                  - dynamodb:ListStreams
+                Resource: !Ref EventsStreamArn
+              - Effect: Allow
+                Action: events:PutEvents
+                Resource: !GetAtt EventBus.Arn
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt NotifyDeadLetterQueue.Arn
+
+  EventsPipe:
+    Type: AWS::Pipes::Pipe
+    Condition: HasEventsStream
+    Properties:
+      Name: !Sub frostlink-${Stage}-events
+      RoleArn: !GetAtt EventsPipeRole.Arn
+      Source: !Ref EventsStreamArn
+      SourceParameters:
+        DynamoDBStreamParameters:
+          StartingPosition: LATEST
+          BatchSize: 1
+          MaximumRetryAttempts: 3
+          DeadLetterConfig:
+            Arn: !GetAtt NotifyDeadLetterQueue.Arn
+        FilterCriteria:
+          Filters:
+            - Pattern: '{"eventName":["INSERT"]}'
+      # The whole stream record becomes the event detail. The notifier unmarshals NewImage,
+      # because a Pipe input template cannot turn the DynamoDB-typed notify[] list into JSON.
+      Target: !GetAtt EventBus.Arn
+      TargetParameters:
+        EventBridgeEventBusParameters:
+          Source: frostlink.core
+          DetailType: Event
+
+  # ---------------------------------------------------------------- Notifier
+
+  NotifierFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-notifier
+      Handler: index.handler
+      CodeUri: dist/notifier/
+      Description: Saves each Event to its recipients' inboxes, then pushes once (NOT-2 … NOT-7)
+      Environment:
+        Variables:
+          INBOX_TABLE: !Ref InboxTable
+          CONNECTIONS_TABLE: !Ref ConnectionsTable
+          WS_ENDPOINT: !Sub https://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt InboxTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:Query, dynamodb:DeleteItem]
+              Resource: !GetAtt ConnectionsTable.Arn
+            - Effect: Allow
+              Action: execute-api:ManageConnections
+              Resource: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/${Stage}/POST/@connections/*
+      Events:
+        NotifyQueue:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt NotifyQueue.Arn
+            BatchSize: 10
+            FunctionResponseTypes: [ReportBatchItemFailures]
+
+  # ---------------------------------------------------------------- HTTP API: ticket + inbox
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      Auth:
+        DefaultAuthorizer: CognitoJwt
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPoolId}
+              audience: !If
+                - IsDev
+                - [!Ref WebClientId, !Ref TestClientId]
+                - [!Ref WebClientId]
+      CorsConfiguration:
+        AllowOrigins: [!Ref WebAppOrigin]
+        AllowHeaders: [authorization, content-type, idempotency-key]
+        AllowMethods: [GET, POST, OPTIONS]
+        MaxAge: 600
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 20
+
+  # withApi reads the caller from the core's Users table on every request, and creates the
+  # profile on a first request (TRU-4).
+  UsersReadPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Notify HTTP functions - read the caller from the Users table
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: [dynamodb:GetItem, dynamodb:PutItem]
+            Resource: !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${UsersTableName}
+
+  LiveTicketFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-live-ticket
+      Handler: index.handler
+      CodeUri: dist/live-ticket/
+      Description: POST /live/ticket
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTableName
+          CONNECTIONS_TABLE: !Ref ConnectionsTable
+      Policies:
+        - !Ref UsersReadPolicy
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt ConnectionsTable.Arn
+      Events:
+        LiveTicketRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /live/ticket
+
+  InboxFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-inbox
+      Handler: index.handler
+      CodeUri: dist/inbox/
+      Description: GET /inbox (NOT-3, NOT-6)
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTableName
+          INBOX_TABLE: !Ref InboxTable
+      Policies:
+        - !Ref UsersReadPolicy
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:Query
+              Resource: !GetAtt InboxTable.Arn
+      Events:
+        InboxRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: GET
+            Path: /inbox
+
+  # ---------------------------------------------------------------- WebSocket API (NOT-2, NOT-6)
+
+  WebSocketApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub frostlink-${Stage}-live
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: $request.body.action
+
+  WsConnectFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-ws-connect
+      Handler: index.handler
+      CodeUri: dist/ws-connect/
+      Description: WebSocket $connect with a single-use ticket
+      Environment:
+        Variables:
+          CONNECTIONS_TABLE: !Ref ConnectionsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:DeleteItem, dynamodb:PutItem]
+              Resource: !GetAtt ConnectionsTable.Arn
+
+  WsDisconnectFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-ws-disconnect
+      Handler: index.handler
+      CodeUri: dist/ws-disconnect/
+      Description: WebSocket $disconnect
+      Environment:
+        Variables:
+          CONNECTIONS_TABLE: !Ref ConnectionsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:DeleteItem]
+              Resource: !GetAtt ConnectionsTable.Arn
+
+  WsDefaultFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-ws-default
+      Handler: index.handler
+      CodeUri: dist/ws-default/
+      Description: WebSocket heartbeat (ping -> PONG)
+      Environment:
+        Variables:
+          WS_ENDPOINT: !Sub https://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: execute-api:ManageConnections
+              Resource: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/${Stage}/POST/@connections/*
+
+  WsConnectIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WebSocketApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${WsConnectFunction.Arn}/invocations
+
+  WsDisconnectIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WebSocketApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${WsDisconnectFunction.Arn}/invocations
+
+  WsDefaultIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WebSocketApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${WsDefaultFunction.Arn}/invocations
+
+  # $connect has no API Gateway authorizer: the ticket is checked by ws-connect itself.
+  WsConnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $connect
+      AuthorizationType: NONE
+      Target: !Sub integrations/${WsConnectIntegration}
+
+  WsDisconnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $disconnect
+      Target: !Sub integrations/${WsDisconnectIntegration}
+
+  WsDefaultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $default
+      Target: !Sub integrations/${WsDefaultIntegration}
+
+  WsDeployment:
+    Type: AWS::ApiGatewayV2::Deployment
+    DependsOn: [WsConnectRoute, WsDisconnectRoute, WsDefaultRoute]
+    Properties:
+      ApiId: !Ref WebSocketApi
+
+  WsStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref WebSocketApi
+      StageName: !Ref Stage
+      DeploymentId: !Ref WsDeployment
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 20
+
+  WsConnectPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref WsConnectFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/*
+
+  WsDisconnectPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref WsDisconnectFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/*
+
+  WsDefaultPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref WsDefaultFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/*
+
+  # ---------------------------------------------------------------- Shared config
+
+  NotifyApiUrlParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /frostlink/${Stage}/notify-api-url
+      Type: String
+      Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+
+  WsUrlParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /frostlink/${Stage}/ws-url
+      Type: String
+      Value: !Sub wss://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}
+
+  EventBusNameParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /frostlink/${Stage}/event-bus-name
+      Type: String
+      Value: !Ref EventBus
+
+Outputs:
+  NotifyApiUrl:
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  WsUrl:
+    Value: !Sub wss://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}
+  EventBusName:
+    Value: !Ref EventBus
+  NotifierFunctionName:
+    Value: !Ref NotifierFunction
+  NotifyDeadLetterQueueUrl:
+    Value: !Ref NotifyDeadLetterQueue
