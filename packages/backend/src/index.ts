@@ -1,5 +1,6 @@
 export * from './areas/index.ts';
 export * from './http/index.ts';
+export * from './idempotency/index.ts';
 export * from './middleware/with-api.ts';
 export * from './users/access.ts';
 export * from './users/dynamo-user-store.ts';

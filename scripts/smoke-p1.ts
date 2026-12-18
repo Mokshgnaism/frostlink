@@ -2,6 +2,7 @@
 // script changes the seeded reporter and volunteer1, and the seed resets them. Owner: P1.
 //
 //   corepack pnpm --filter @frostlink/scripts smoke:p1 -- --stage dev
+import { randomUUID } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { DynamoUserStore } from '@frostlink/backend';
 import {
@@ -224,6 +225,38 @@ check(
 );
 await manager2.put('/me', { home: null });
 await admin.put('/me', { home: null });
+
+// ---- Idempotency-Key replay (QUA-2)
+const replayKey = randomUUID();
+const firstWrite = await reporter.request<Me>(
+  'PUT',
+  '/me',
+  { displayName: 'Replay test' },
+  replayKey,
+);
+const replayed = await reporter.request<Me>(
+  'PUT',
+  '/me',
+  { displayName: 'Replay test' },
+  replayKey,
+);
+check(
+  'QUA-2: a retry with the same key gets the first response again',
+  replayed,
+  200,
+  replayed.headers.get('idempotent-replayed') === 'true' &&
+    JSON.stringify(replayed.body) === JSON.stringify(firstWrite.body),
+);
+check(
+  'QUA-2: the same key with another body is refused',
+  await reporter.request('PUT', '/me', { displayName: 'Other' }, replayKey),
+  422,
+);
+check(
+  'a write without an Idempotency-Key is refused',
+  await reporter.request('PUT', '/me', { displayName: 'No key' }, null),
+  400,
+);
 
 process.stdout.write(
   failures === 0 ? 'All P1 checks passed\n' : `${String(failures)} check(s) failed\n`,

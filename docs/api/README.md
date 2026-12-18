@@ -34,7 +34,7 @@ The web app reads all three from `VITE_CORE_API_URL`, `VITE_NOTIFY_API_URL` and 
 | Coordinates | `{ "lat": number, "lng": number }`, WGS84 decimal degrees |
 | Distances | Metres as numbers, unless the field name says otherwise (`travelKm`) |
 | Enums | `UPPER_SNAKE_CASE` string literals |
-| Idempotency | Every `POST`/`PUT` **must** send `Idempotency-Key: <uuid v4>`. The same key with the same body within 1 hour returns the first response again. The same key with a different body → `422 IDEMPOTENCY_KEY_REUSED` |
+| Idempotency | Every `POST`/`PUT` **must** send `Idempotency-Key: <uuid v4>` (missing or not a UUID v4 → `400`, `field: headers.idempotency-key`). Keys belong to the signed-in user. The same key with the same method, path and body within 1 hour returns the first **successful** response again, with header `Idempotent-Replayed: true`. Errors are not saved, so after an error the same key may be retried. The same key with a different request → `422 IDEMPOTENCY_KEY_REUSED`; while the first request is still running → `409 CONFLICT`. A few routes opt out (e.g. `POST /live/ticket`); their docs say so |
 | Unknown fields | Rejected (`400`): schemas are `.strict()` |
 | Pagination | `?limit=` (default 20, max 100) and `?cursor=` (opaque). Responses include `nextCursor: string \| null` |
 
@@ -73,7 +73,7 @@ interface ApiError {
 | `404` | `NOT_FOUND` | Doesn't exist **or** the caller may not know it exists |
 | `409` | `INVALID_STATE`, `PLACES_FULL`, `ALREADY_APPLIED`, `ALREADY_ACTIVE` | Valid request, but not in the current state. **Includes `details.current`** so the app can refresh |
 | `409` | `CONFLICT` | Someone else changed the same record between our read and write (optimistic version check). Reload and retry |
-| `422` | `IDEMPOTENCY_KEY_REUSED` | Same key, different body |
+| `422` | `IDEMPOTENCY_KEY_REUSED` | Same `Idempotency-Key`, different method, path or body |
 | `429` | `TOO_MANY_OPEN_REPORTS`, `RATE_LIMITED` | Limit reached (`REP-7`) or throttled |
 | `500` | `INTERNAL` | Bug; logged with `requestId` |
 

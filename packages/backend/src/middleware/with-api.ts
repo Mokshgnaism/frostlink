@@ -1,23 +1,44 @@
 // Every HTTP Lambda is wrapped in withApi (CODING_GUIDELINES §6.1, docs/api/p1-platform-auth.md §5).
 // It: reads the signed-in user from DynamoDB (never trusting roles in the token),
 // checks the auth level, validates body/query/params with shared Zod schemas,
+// replays POST/PUT retries that carry the same Idempotency-Key,
 // and turns every error into the shared error shape.
+import { createHash } from 'node:crypto';
 import type { Logger } from '@aws-lambda-powertools/logger';
 import { DomainError, isDomainError } from '@frostlink/shared';
 import type {
   APIGatewayProxyEventV2WithJWTAuthorizer,
   APIGatewayProxyStructuredResultV2,
 } from 'aws-lambda';
-import type { ZodType, z } from 'zod';
+import { z, type ZodType } from 'zod';
 import { problem, type HttpResponse } from '../http/responses.ts';
+import { runOnce, type IdempotencyStore } from '../idempotency/idempotency-store.ts';
 import { assertAccess, type AuthLevel } from '../users/access.ts';
 import { newUserRecord, type UserRecord, type UserStore } from '../users/user-record.ts';
 
 export interface ApiDeps {
   userStore: UserStore;
   logger: Logger;
+  /** Needed by every function with an idempotent (POST/PUT) route. */
+  idempotency?: IdempotencyStore;
   now?: () => Date;
 }
+
+export interface ApiOptions<B, Q, P> {
+  auth: AuthLevel;
+  body?: B;
+  query?: Q;
+  params?: P;
+  /**
+   * Replay retries that send the same Idempotency-Key (docs/api/README.md §3).
+   * Default: true for POST and PUT. Set false for routes whose every call must run,
+   * such as handing out a one-time ticket.
+   */
+  idempotent?: boolean;
+}
+
+const IDEMPOTENT_METHODS = new Set(['POST', 'PUT']);
+const IdempotencyKeySchema = z.uuid({ version: 'v4' });
 
 type Parsed<S> = S extends ZodType ? z.output<S> : undefined;
 
@@ -51,16 +72,36 @@ function parsePart<S extends ZodType | undefined>(
   return result.data as Parsed<S>;
 }
 
+function rawBody(event: ApiEvent): string {
+  if (!event.body) return '';
+  return event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;
+}
+
 function readJsonBody(event: ApiEvent): unknown {
-  if (!event.body) return {};
-  const text = event.isBase64Encoded
-    ? Buffer.from(event.body, 'base64').toString('utf8')
-    : event.body;
+  const text = rawBody(event);
+  if (!text) return {};
   try {
     return JSON.parse(text) as unknown;
   } catch {
     throw new DomainError('VALIDATION_FAILED', 'Body is not valid JSON', { field: 'body' });
   }
+}
+
+function readIdempotencyKey(event: ApiEvent): string {
+  const result = IdempotencyKeySchema.safeParse(event.headers['idempotency-key']);
+  if (!result.success) {
+    throw new DomainError('VALIDATION_FAILED', 'Send an Idempotency-Key header with a UUID v4', {
+      field: 'headers.idempotency-key',
+    });
+  }
+  return result.data;
+}
+
+/** The same key may only ever stand for one method, path and body. */
+function requestHash(event: ApiEvent): string {
+  return createHash('sha256')
+    .update(`${event.requestContext.http.method} ${event.rawPath}\n${rawBody(event)}`)
+    .digest('hex');
 }
 
 function claim(event: ApiEvent, name: string): string | undefined {
@@ -74,7 +115,7 @@ export function withApi<
   P extends ZodType | undefined = undefined,
 >(
   deps: ApiDeps,
-  options: { auth: AuthLevel; body?: B; query?: Q; params?: P },
+  options: ApiOptions<B, Q, P>,
   handler: (context: ApiContext<B, Q, P>) => Promise<HttpResponse>,
 ): ApiHandler {
   return async (event) => {
@@ -105,7 +146,20 @@ export function withApi<
         now,
         logger,
       };
-      return await handler(context);
+
+      const idempotent =
+        options.idempotent ?? IDEMPOTENT_METHODS.has(event.requestContext.http.method);
+      if (!idempotent) return await handler(context);
+
+      const key = readIdempotencyKey(event);
+      if (!deps.idempotency) {
+        throw new Error('withApi: this route is idempotent but ApiDeps.idempotency is not wired');
+      }
+      return await runOnce(
+        deps.idempotency,
+        { id: `${userId}#${key}`, requestHash: requestHash(event), now },
+        () => handler(context),
+      );
     } catch (error) {
       if (isDomainError(error)) {
         logger.info('request refused', { code: error.code, status: error.status });

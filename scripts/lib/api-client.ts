@@ -33,11 +33,14 @@ export class ApiClient {
     method: string,
     path: string,
     body?: unknown,
+    /** A key to reuse, or null to send none. Default: a new key for every write. */
+    idempotencyKey?: string | null,
   ): Promise<ApiResponse<T>> {
     const headers: Record<string, string> = { authorization: `Bearer ${this.idToken}` };
     if (body !== undefined) {
       headers['content-type'] = 'application/json';
-      headers['idempotency-key'] = randomUUID();
+      const key = idempotencyKey === undefined ? randomUUID() : idempotencyKey;
+      if (key !== null) headers['idempotency-key'] = key;
     }
     const response = await fetch(`${this.baseUrl}${path}`, {
       method,

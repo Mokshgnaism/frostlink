@@ -538,7 +538,7 @@ withApi(
     body?: ZodSchema,
     query?: ZodSchema,
     params?: ZodSchema,
-    idempotent?: boolean,        // default true for POST/PUT
+    idempotent?: boolean,        // default true for POST/PUT; false = run every call (one-time tickets)
   },
   async (ctx: { user: UserRecord; body; query; params; requestId; logger }) => ApiResult,
 )
@@ -547,6 +547,7 @@ withApi(
 - `ctx.user` is read with `ConsistentRead` on every request. `auth` levels are checked against it, never against the token.
 - `APPROVED_VOLUNTEER` = status `APPROVED`/`TRUSTED`, not suspended, approval not expired.
 - Domain errors from `packages/shared/src/errors` map to HTTP as in [README §4.2](README.md#42-errors).
+- Idempotent routes need `ApiDeps.idempotency` (`DynamoIdempotencyStore` on the `IDEMPOTENCY_TABLE` env var, set in the core template's Globals) and the function needs `IdempotencyAccessPolicy`. Without the store an idempotent route answers 500, so it shows up at once in tests.
 
 ---
 
@@ -583,12 +584,12 @@ withApi(
 
 ## 8. Status and live check
 
-All endpoints in §3 are **deployed to dev** (see [PROGRESS.md](../../PROGRESS.md)). Not done yet: `photoUrl` (needs P2's photo links), `VOLUNTEER_*` events and the manager-queue item (need P2's Events table and P3's queue format), returning a suspended volunteer's place (needs P2's `returnPlace`), and `Idempotency-Key` replay (planned in `withApi`).
+All endpoints in §3 are **deployed to dev** (see [PROGRESS.md](../../PROGRESS.md)). Not done yet: `photoUrl` (needs P2's photo links), `VOLUNTEER_*` events and the manager-queue item (need P2's Events table and P3's queue format), and returning a suspended volunteer's place (needs P2's `returnPlace`). `Idempotency-Key` replay is live (#9).
 
 ```bash
 # AWS credentials for the dev account, region ap-south-1
 corepack pnpm --filter @frostlink/scripts seed -- --stage dev [--admin-email <your sign-in email>]
-corepack pnpm --filter @frostlink/scripts smoke:p1 -- --stage dev   # 26 live checks; run the seed again afterwards
+corepack pnpm --filter @frostlink/scripts smoke:p1 -- --stage dev   # 29 live checks; run the seed again afterwards
 ```
 
 The seed creates the `iitism-campus` area and ten `@example.com` test accounts (admin, two managers, four approved volunteers, one Trusted volunteer, one applicant, one reporter); see `scripts/lib/test-accounts.ts`. They all share one password, stored only in SSM at `/frostlink/dev/test-account-password`. `scripts/lib/api-client.ts` signs any of them in through the dev-only test client and calls the API; the scenario tests (P3) can reuse it.
