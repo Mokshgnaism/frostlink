@@ -255,19 +255,24 @@ export const handler = withApi(
 
 ### 11.1 Branch names
 
-There are only two kinds of branch:
+A branch name is `<type>/<topic>`. Pick the type that says what kind of change it is:
 
-| Kind | Format | Says | Good | Bad |
+| Type | Use it for | Topic | Good | Bad |
 | --- | --- | --- | --- | --- |
-| New work | `feature/<what>` | What it adds, in 1–5 words | `feature/cognito-email-otp`, `feature/place-workflow`, `feature/manager-queue-screen` | `feature`, `feature/new`, `feature/updates`, `feature/gourav-stuff` |
-| Bug fix | `bugfix/<where>-<what>` | Where the bug is, then what was wrong, in 2–5 words | `bugfix/auth-expired-code`, `bugfix/places-double-release`, `bugfix/web-draft-lost` | `bug-fix`, `bugfix/fix`, `bugfix/bug-in-code`, `bugfix/issue-12` |
+| `feature/` | Something a user or another section can use | What it adds, 1–5 words | `feature/cognito-email-otp`, `feature/place-workflow`, `feature/manager-queue-screen` | `feature`, `feature/new`, `feature/updates` |
+| `bugfix/` | Fixing wrong behaviour | `<where>-<what>`, 2–5 words | `bugfix/auth-expired-code`, `bugfix/places-double-release`, `bugfix/web-draft-lost` | `bug-fix`, `bugfix/fix`, `bugfix/issue-12` |
+| `infra/` | Repo setup, tooling, CI/CD, AWS resources with no user-facing behaviour | What is set up, 1–5 words | `infra/monorepo-skeleton`, `infra/deploy-pipeline`, `infra/dynamodb-tables` | `infra/setup`, `infra/stuff` |
+| `docs/` | Documentation only | What is documented, 1–5 words | `docs/p2-incident-api`, `docs/demo-script` | `docs/update` |
+| `refactor/` | Restructuring with no behaviour change | What is restructured, 1–5 words | `refactor/shared-geo-utils` | `refactor/cleanup` |
+| `test/` | Tests only | What is tested, 1–5 words | `test/scenario-no-show` | `test/tests` |
 
 Rules:
 
 - Use lowercase letters, digits and hyphens only, with **at most 40 characters**. Words are separated by single hyphens.
-- **`<what>` names the thing**, not the activity: `feature/inbox-panel`, not `feature/working-on-inbox`.
+- **The topic names the thing**, not the activity: `feature/inbox-panel`, not `feature/working-on-inbox`.
+- No other types. If none fits, the change probably does two things: split it.
 - **`<where>`** (the first word of a bug fix) is one of: `auth`, `me`, `volunteers`, `admin`, `areas`, `infra`, `ci`, `shared`, `reports`, `dedup`, `incidents`, `places`, `location`, `scene`, `workflows`, `timers`, `queue`, `notify`, `inbox`, `ws`, `photos`, `web`, `docs`.
-- A topic made only of generic words is refused: `fix`, `bug`, `update`, `changes`, `misc`, `wip`, `test`, `temp`, `stuff`, `work`, `new`, `final`.
+- A topic made only of generic words is refused: `fix`, `bug`, `update`, `changes`, `misc`, `wip`, `test`, `temp`, `stuff`, `work`, `new`, `final`, `setup`, `cleanup`, and the type names themselves.
 - Don't put people's names or ticket numbers in a branch name. The pull request shows who and why.
 - One branch, one purpose. If you find an unrelated bug, open a separate `bugfix/…` branch.
 

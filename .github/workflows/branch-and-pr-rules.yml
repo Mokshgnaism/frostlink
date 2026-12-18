@@ -16,18 +16,18 @@ jobs:
           BRANCH: ${{ github.head_ref }}
         run: |
           set -euo pipefail
-          fail() { echo "::error::Branch '$BRANCH': $1"; echo "Use feature/<what> or bugfix/<where>-<what>. See CODING_GUIDELINES.md §11.1."; exit 1; }
+          fail() { echo "::error::Branch '$BRANCH': $1"; echo "Use <type>/<topic>, type = feature|bugfix|infra|docs|refactor|test. See CODING_GUIDELINES.md §11.1."; exit 1; }
 
           [ "${#BRANCH}" -le 40 ] || fail "is ${#BRANCH} characters; the limit is 40."
 
-          feature_re='^feature/[a-z0-9]+(-[a-z0-9]+){0,4}$'
+          typed_re='^(feature|infra|docs|refactor|test)/[a-z0-9]+(-[a-z0-9]+){0,4}$'
           bugfix_re='^bugfix/[a-z0-9]+(-[a-z0-9]+){1,4}$'
-          if [[ ! "$BRANCH" =~ $feature_re && ! "$BRANCH" =~ $bugfix_re ]]; then
-            fail "must be feature/<1-5 words> or bugfix/<where>-<what> (2-5 words), lowercase and hyphens only."
+          if [[ ! "$BRANCH" =~ $typed_re && ! "$BRANCH" =~ $bugfix_re ]]; then
+            fail "must be <type>/<1-5 words> or bugfix/<where>-<what> (2-5 words), lowercase and hyphens only."
           fi
 
           topic="${BRANCH#*/}"
-          generic=" feature bugfix fix bug bugs update updates change changes misc wip test tests temp stuff work new final code issue "
+          generic=" feature bugfix infra docs refactor fix bug bugs update updates change changes misc wip test tests temp stuff work new final code issue setup cleanup "
           specific=0
           for word in ${topic//-/ }; do
             [[ "$generic" == *" $word "* ]] || specific=1

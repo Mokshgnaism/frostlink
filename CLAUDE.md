@@ -42,14 +42,20 @@ GitHub logins are case-insensitive (`MahiReddy87` is `MAHIREDDY87`).
 
 ## Commands
 
-The code doesn't exist yet. When you add these scripts, keep these names and update this section:
+pnpm 10 through corepack, Node 22. If `pnpm` isn't on PATH, prefix commands with `corepack` (e.g. `corepack pnpm install`).
 
 ```bash
 pnpm install
-pnpm lint && pnpm typecheck && pnpm test     # must pass before every commit
-pnpm --filter web dev                        # local frontend
-pnpm sam:build && pnpm sam:deploy:dev        # deploy both stacks to dev
-pnpm scenarios                               # the 13 requirement tests, against deployed dev
+pnpm check            # lint + typecheck + test + format:check; must pass before every commit
+pnpm format           # fix formatting
+```
+
+Planned; keep these names when you add them:
+
+```bash
+pnpm --filter web dev                        # local frontend (P4)
+pnpm sam:build && pnpm sam:deploy:dev        # deploy both stacks to dev (P1)
+pnpm scenarios                               # the 13 requirement tests, against deployed dev (P3)
 ```
 
 ## Rules you must not break
@@ -72,6 +78,6 @@ pnpm scenarios                               # the 13 requirement tests, against
 - Name tests after the requirement they prove: `it('MAT-3: …')`.
 - If a change alters a flow, data shape or permission, update the matching section of the design document in the same change.
 - Commit messages use Conventional Commits with requirement IDs, e.g. `feat(places): return one place on release (MAT-4)`.
-- **Never commit to `main`.** Start each piece of work on a new branch named `feature/<what>` or `bugfix/<where>-<what>`: kebab-case, at most 40 characters, no bare `feature` or `bug-fix`, no generic words like `update`/`fix`/`changes`, no people's names. See `CODING_GUIDELINES.md` §11.1 for the allowed `<where>` words. If the user suggests a name that breaks the rules, propose a valid one.
+- **Never commit to `main`.** Start each piece of work on a new branch named `<type>/<topic>`, where type is `feature`, `bugfix`, `infra`, `docs`, `refactor` or `test`. Bug fixes are `bugfix/<where>-<what>`. Names are kebab-case, at most 40 characters, with no bare type and no generic words like `update`, `fix` or `changes`. No people's names. See `CODING_GUIDELINES.md` §11.1 for the allowed `<where>` words. If the user suggests a name that breaks the rules, propose a valid one.
 - Every pull request uses `.github/pull_request_template.md`. Fill in **What was solved** and **How** with real content; CI rejects empty ones.
 - If the requirements and the design document disagree, or a requirement is ambiguous, check design §15 and ask the user before guessing.
