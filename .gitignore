@@ -9,3 +9,5 @@ Thumbs.db
 .vscode/
 .idea/
 samconfig.local.toml
+coverage/
+*.tsbuildinfo
