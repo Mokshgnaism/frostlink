@@ -19,9 +19,12 @@ export interface UserRecord {
   fullName: string | null;
   photoKey: string | null;
   organisation: string | null;
+  helpOffered: JobType[];
   role: Role;
   managerOf: AreaId[];
   managerGroup: string | null;
+  managerAppointedBy: PersonRef | null;
+  managerAppointedAt: IsoDateTime | null;
   volunteerStatus: VolunteerStatus;
   suspended: boolean;
   applicationAreaId: AreaId | null;
@@ -34,6 +37,8 @@ export interface UserRecord {
   travelKm: number;
   offersNow: JobType[];
   onDutyUntil: IsoDateTime | null;
+  /** The approved area that contains dutyBase; the byAreaDuty GSI key (VOL-2). */
+  dutyArea: AreaId | null;
   dutyBase: LatLng | null;
   activeIncidentId: Ulid | null;
   openReports: number;
@@ -53,9 +58,12 @@ export function newUserRecord(userId: UserId, email: string, now: Date): UserRec
     fullName: null,
     photoKey: null,
     organisation: null,
+    helpOffered: [],
     role: 'MEMBER',
     managerOf: [],
     managerGroup: null,
+    managerAppointedBy: null,
+    managerAppointedAt: null,
     volunteerStatus: 'NOT_APPLIED',
     suspended: false,
     applicationAreaId: null,
@@ -68,6 +76,7 @@ export function newUserRecord(userId: UserId, email: string, now: Date): UserRec
     travelKm: DEFAULT_TRAVEL_KM,
     offersNow: [],
     onDutyUntil: null,
+    dutyArea: null,
     dutyBase: null,
     activeIncidentId: null,
     openReports: 0,
@@ -77,10 +86,47 @@ export function newUserRecord(userId: UserId, email: string, now: Date): UserRec
   };
 }
 
-/** Port: how the middleware and domain code read and create users. */
+/**
+ * Fields other sections write in their own transactions (p1 doc §4). P1 code never writes them,
+ * so a P1 save cannot overwrite a concurrent accept, report or confirmation.
+ */
+export const FIELDS_WRITTEN_ELSEWHERE = [
+  'activeIncidentId',
+  'openReports',
+  'confirmedJobs',
+] as const;
+
+/** A history item stored next to the profile: `APPLICATION`, `APPROVAL#<iso>`, `DECISION#<iso>`, `ROLE#<iso>`. */
+export interface UserHistoryItem {
+  sk: string;
+  data: Record<string, unknown>;
+}
+
+/** Who manages an area, changed in the same transaction as the manager's profile (MAN-4). */
+export interface AreaManagerChange {
+  areaId: AreaId;
+  /** Add this user with their group, or remove them (group null). */
+  userId: UserId;
+  group: string | null;
+}
+
+/** One atomic change to a user: the new profile, plus items written with it. */
+export interface UserChange {
+  previous: UserRecord;
+  next: UserRecord;
+  history?: UserHistoryItem[];
+  areaManagers?: AreaManagerChange[];
+}
+
+/** Port: how the middleware and domain code read and write users. */
 export interface UserStore {
   /** Strongly consistent read, so a suspension applies on the very next request (TRU-4). */
   get(userId: UserId): Promise<UserRecord | null>;
   /** Creates the profile if it does not exist yet; returns the stored profile either way. */
   createIfMissing(record: UserRecord): Promise<UserRecord>;
+  /**
+   * Writes the change in one transaction, only if nobody saved the user since `previous` was read
+   * (otherwise throws DomainError CONFLICT). Returns the saved profile, with the version raised.
+   */
+  save(change: UserChange): Promise<UserRecord>;
 }

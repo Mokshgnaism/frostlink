@@ -76,7 +76,7 @@ The core never calls notify. Events leave the core only through the `Events` tab
 
 | Table | Keys | Holds |
 | --- | --- | --- |
-| `Users` | `USER#<sub>` + `PROFILE` / `APPLICATION` / `APPROVAL#<iso>` / `DECISION#<iso>`; `AREA#<id>` + `CONFIG` | profiles, roles, approvals, duty, pilot areas. GSIs `byEmail`, `byAreaStatus`, `byAreaDuty` (sparse) |
+| `Users` | `USER#<sub>` + `PROFILE` / `APPLICATION#<iso>` / `APPROVAL#<iso>` / `DECISION#<iso>` / `ROLE#<iso>`; `AREAS` + `AREA#<id>` | profiles, roles, approvals, duty, pilot areas. GSIs `byEmail`, `byAreaStatus`, `byAreaDuty` (sparse) |
 | `Incidents` | `INC#<ulid>` + `META` / `REPORT#` / `PLACE#` / `OFFER#` / `SCENE#` | the incident aggregate; `CELL#<geohash6>` index items |
 | `Events` | `INC#…` or `USER#…` + `<ulid>` | timeline **and** outbox (stream → notify) |
 | `Intake` | `reportId` | reports waiting for the duplicate check |
@@ -107,5 +107,7 @@ corepack pnpm install
 corepack pnpm check                       # lint, typecheck, unit tests, format
 cd services/core && node build.mjs && sam build && sam deploy   # deploy core to dev
 ```
+
+Test data: `corepack pnpm --filter @frostlink/scripts seed -- --stage dev` creates the pilot area and ten `test.*@example.com` accounts; `scripts/lib/api-client.ts` signs any of them in and calls the API (use it for scenario tests).
 
 Live dev resource IDs are in [PROGRESS.md §4](../PROGRESS.md#4-deployed-dev-ap-south-1-account-926095813520). [services/core/README.md](../services/core/README.md) shows how to get a test ID token from the CLI and call the API.

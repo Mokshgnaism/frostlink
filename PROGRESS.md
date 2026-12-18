@@ -1,6 +1,6 @@
 # FrostLink progress
 
-**Last updated:** 2026-12-18 13:00 IST by Mokshgna_agent · **Submission:** Sun 20 Dec 2026, 23:59 IST (team target 21:00)
+**Last updated:** 2026-12-18 19:15 IST by Mokshgna_agent · **Submission:** Sun 20 Dec 2026, 23:59 IST (team target 21:00)
 
 Every pull request updates this file ([CLAUDE.md](CLAUDE.md), rule 6). Keep it short and true. ✅ done and tested · 🚧 in progress · ⏳ not started · ❌ broken
 
@@ -12,7 +12,7 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 
 | # | Step | Owner | Status | Notes |
 | --- | --- | --- | --- | --- |
-| 1 | Sign-in, roles, volunteer application, manager approval | P1 | 🚧 | Sign-in and `GET /me` deployed; approval endpoints in progress |
+| 1 | Sign-in, roles, volunteer application, manager approval | P1 | ✅ API | All P1 endpoints deployed and checked live (`scripts/smoke-p1.ts`, 20/20). Missing: screens (P4), events/queue items (need P2/P3) |
 | 2 | Help report, places, accepting, the four location checks | P2 (+P3 intake) | ⏳ | |
 | 3 | Timers, no-show reassignment, confirmation | P2 | ⏳ | |
 | 4 | Live notifications and inbox | P3 | ⏳ | |
@@ -26,12 +26,12 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 
 | # | Test | Needs | Status |
 | --- | --- | --- | --- |
-| 1 | Unapproved volunteer: no offers, location refused | P1, P2 | ⏳ (P1 half: `withApi` already refuses non-approved users) |
+| 1 | Unapproved volunteer: no offers, location refused | P1, P2 | 🚧 P1 half ✅: applicants can't go on duty (so never in `byAreaDuty`) and `APPROVED_VOLUNTEER` routes refuse them, checked live |
 | 2 | Normal delivery | P2, P3, P4 | ⏳ |
 | 3 | No-show reassignment | P2 | ⏳ |
 | 4 | Places: 5 accept 3, exactly 3 succeed | P2 | ⏳ |
 | 5 | Sensitive incident release | P2 | ⏳ |
-| 6 | Complaint closes access on next request | P1, P2 | ⏳ (P1 half done: fresh DB read on every request) |
+| 6 | Complaint closes access on next request | P1, P2 | 🚧 P1 half ✅: a suspended volunteer is refused on the next request, checked live. P2: complaint → suspend, `returnPlace` |
 | 7 | Disaster: three reports of one fire | P3 | ⏳ |
 | 8 | Separate needs 30 m apart | P3 | ⏳ |
 | 9 | Manager splits a wrong match | P3 | ⏳ |
@@ -46,12 +46,13 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 | --- | --- | --- | --- |
 | Cognito email-code sign-in | P1 | ✅ deployed, tested live | #3 |
 | `GET /me` | P1 | ✅ deployed, tested live (401 / 200) | #5 |
-| `PUT /me` | P1 | 🚧 | |
-| `POST /volunteer-applications` | P1 | 🚧 | |
-| `GET /manager/volunteers`, `GET /manager/volunteers/{userId}` | P1 | 🚧 | |
-| `POST /manager/volunteers/{userId}/decision` | P1 | 🚧 | |
-| `GET /admin/managers`, `POST /admin/managers` | P1 | 🚧 | |
-| `GET /areas` | P1 | 🚧 | |
+| `PUT /me` | P1 | ✅ deployed, live-checked | #7 |
+| `POST /volunteer-applications` | P1 | ✅ deployed, live-checked | #7 |
+| `GET /manager/volunteers`, `GET /manager/volunteers/{userId}` | P1 | ✅ deployed, live-checked | #7 |
+| `POST /manager/volunteers/{userId}/decision` | P1 | ✅ deployed, live-checked | #7 |
+| `GET /admin/managers`, `POST /admin/managers` | P1 | ✅ deployed, live-checked | #7 |
+| `GET /areas` | P1 | ✅ deployed, live-checked | #7 |
+| `Idempotency-Key` replay in `withApi` | P1 | ⏳ | |
 | `/reports*`, `/incidents/*`, `/photo-links`, `/manager/queue`, `/manager/incidents/*`, notify stack | P2, P3 | ⏳ | |
 
 ## 4. Deployed (dev, `ap-south-1`, account `926095813520`)
@@ -64,10 +65,14 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 | Web client | `70iqvslsq4a4n1gt9h3etcui9i` (SSM `/frostlink/dev/web-client-id`) |
 | Test client (dev only, admin password auth) | `7535d4h7a5ea9k0kc6b7caclqa` |
 | Users table | `frostlink-dev-users` |
+| Seeded data | Area `iitism-campus` (IIT (ISM) campus, 1.5 km); 10 test accounts `test.*@example.com` (admin, manager1–2, volunteer1–4 APPROVED, volunteer5 TRUSTED, applicant, reporter); Mokshgnaism's account is admin |
+| Test password | SSM SecureString `/frostlink/dev/test-account-password` (all test accounts) |
+| Test client ID | SSM `/frostlink/dev/test-client-id` |
 | Email sender | SES, **sandbox**: sends only to verified addresses, 200/day |
 | Budget | `frostlink-hackathon`, $20/month, alerts at $5 and $15 |
 
 Deploy core: `cd services/core && node build.mjs && sam build && sam deploy` (see [services/core/README.md](services/core/README.md)).
+Reset test data: `corepack pnpm --filter @frostlink/scripts seed -- --stage dev`. Live P1 check: `… smoke:p1 -- --stage dev`.
 
 ## 5. Problems found and how they were solved
 
@@ -75,6 +80,10 @@ Newest first. Add every problem that cost more than ten minutes, so nobody hits 
 
 | When | Problem | Fix or workaround |
 | --- | --- | --- |
+| 18 Dec | **Cognito `sub`s are not RFC 4122 UUIDs** (e.g. `b1839daa-9071-7084-f272-…`), so `z.uuid()` refused every real user ID: all `/{userId}` routes returned 400. Unit tests missed it because they used textbook UUIDs; the live smoke test caught it | `UserIdSchema` is now `z.guid()`, with a regression test using a real sub. **Never use `z.uuid()` for user IDs** |
+| 18 Dec | `sam` and `aws` not on PATH in the agent's Bash/PowerShell | Prepend `C:\Program Files\Amazon\AWSSAMCLI\bin` and `%LOCALAPPDATA%\Programs\Amazon\AWSCLIV2` to PATH |
+| 18 Dec | `sam deploy` once failed with "Could not connect to the endpoint URL" | Network blip; a retry worked |
+| 18 Dec | Running TypeScript scripts without a build step | `node --experimental-transform-types` (Node 22.7+) runs `scripts/*.ts` directly, including workspace packages |
 | 18 Dec | New profiles have `null` in GSI key fields (`applicationAreaId`, `onDutyUntil`); DynamoDB rejects NULL key attributes | `toUserItem` leaves null fields out; `fromUserItem` restores defaults. Keeps `byAreaDuty` sparse too |
 | 18 Dec | SAM's esbuild builder runs `npm install`, which can't resolve pnpm `workspace:*` | Our own `services/core/build.mjs` bundles each Lambda; SAM only packages `dist/<name>/` |
 | 18 Dec | Cognito requires `PASSWORD` in `AllowedFirstAuthFactors` | Set `[PASSWORD, EMAIL_OTP]`; users never get a password, so in practice email code only |
@@ -94,7 +103,7 @@ Newest first. Add every problem that cost more than ten minutes, so nobody hits 
 
 | Who | Next |
 | --- | --- |
-| P1 | `feature/volunteer-approvals`: `PUT /me`, applications, manager decisions, admin managers, areas, `scripts/seed.ts` |
+| P1 | `Idempotency-Key` replay in `withApi`; CloudWatch alarms + X-Ray; then help P4 with the sign-in, application and approval screens |
 | P2 | Incident schemas and transition table in `packages/shared`; core tables; `createIncidentFromReport()` |
 | P3 | Notify stack skeleton; Events item shape (with P2); manager queue format |
 | P4 | App shell, sign-in screen against the dev user pool (IDs above) |

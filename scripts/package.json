@@ -1,0 +1,20 @@
+{
+  "name": "@frostlink/scripts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Seed data and requirement scenarios run against a deployed stage (seed: P1, scenarios: P3)",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "seed": "node --experimental-transform-types --no-warnings seed.ts",
+    "smoke:p1": "node --experimental-transform-types --no-warnings smoke-p1.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "3.1193.0",
+    "@aws-sdk/client-dynamodb": "3.1193.0",
+    "@aws-sdk/client-ssm": "3.1193.0",
+    "@aws-sdk/lib-dynamodb": "3.1193.0",
+    "@frostlink/backend": "workspace:*",
+    "@frostlink/shared": "workspace:*"
+  }
+}

@@ -5,6 +5,7 @@ import {
   UpdateMeRequestSchema,
   VolunteerApplicationRequestSchema,
   VolunteerDecisionRequestSchema,
+  VolunteerParamsSchema,
 } from './users.ts';
 
 const validApproval = {
@@ -132,5 +133,14 @@ describe('DomainError', () => {
     const error = new DomainError('CANNOT_DECIDE_OWN_APPLICATION', 'no', { field: 'userId' });
     expect(error.status).toBe(403);
     expect(error.field).toBe('userId');
+  });
+});
+
+describe('user IDs', () => {
+  it('accepts a real Cognito sub, which is not an RFC 4122 UUID', () => {
+    expect(
+      VolunteerParamsSchema.safeParse({ userId: 'b1839daa-9071-7084-f272-a35caef94a02' }).success,
+    ).toBe(true);
+    expect(VolunteerParamsSchema.safeParse({ userId: 'not-a-user' }).success).toBe(false);
   });
 });

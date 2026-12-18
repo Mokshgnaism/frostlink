@@ -3,7 +3,9 @@ import { z } from 'zod';
 import {
   AreaIdSchema,
   LatLngSchema,
+  PageQuerySchema,
   ReasonSchema,
+  UserIdSchema,
   type AreaId,
   type IsoDateTime,
   type LatLng,
@@ -48,6 +50,10 @@ export const TRAVEL_KM_MIN = 1;
 export const TRAVEL_KM_MAX = 10;
 export const DUTY_HOURS = 4;
 export const APPROVAL_DAYS = 90;
+/** Duty base is rounded to 0.001° (~100 m) before it is stored (SAF-8, design §5.4). */
+export const DUTY_BASE_ROUNDING_DEGREES = 0.001;
+/** The pilot needs at least this many managers per area (p1 doc §3.8). */
+export const MIN_MANAGERS_PER_AREA = 2;
 
 // ------------------------------------------------------------------ requests
 
@@ -133,9 +139,24 @@ export const ManagerChangeRequestSchema = z.discriminatedUnion('action', [
       reason: ReasonSchema,
     })
     .strict(),
-  z.object({ action: z.literal('REMOVE'), userId: z.uuid(), reason: ReasonSchema }).strict(),
+  z.object({ action: z.literal('REMOVE'), userId: UserIdSchema, reason: ReasonSchema }).strict(),
 ]);
 export type ManagerChangeRequest = z.infer<typeof ManagerChangeRequestSchema>;
+
+/** Status filter for GET /manager/volunteers. SUSPENDED means "any level, suspended". */
+export const VOLUNTEER_LIST_STATUSES = ['APPLICANT', 'APPROVED', 'TRUSTED', 'SUSPENDED'] as const;
+export type VolunteerListStatus = (typeof VOLUNTEER_LIST_STATUSES)[number];
+
+/** GET /manager/volunteers query string. */
+export const ListVolunteersQuerySchema = PageQuerySchema.extend({
+  areaId: AreaIdSchema.optional(),
+  status: z.enum(VOLUNTEER_LIST_STATUSES).optional(),
+}).strict();
+export type ListVolunteersQuery = z.infer<typeof ListVolunteersQuerySchema>;
+
+/** Path parameters of /manager/volunteers/{userId}. */
+export const VolunteerParamsSchema = z.object({ userId: UserIdSchema }).strict();
+export type VolunteerParams = z.infer<typeof VolunteerParamsSchema>;
 
 // ------------------------------------------------------------------ responses
 
@@ -177,7 +198,8 @@ export interface VolunteerSummary {
   userId: UserId;
   fullName: string;
   displayName: string;
-  photoUrl: string;
+  /** Presigned, 5 minutes. Null until profile photos exist (POST /photo-links, P2). */
+  photoUrl: string | null;
   organisation: string;
   areaId: AreaId;
   status: Exclude<VolunteerStatus, 'NOT_APPLIED'>;
@@ -229,4 +251,17 @@ export interface Area {
   centre: LatLng;
   radiusM: number;
   managerGroups: string[];
+}
+
+export interface VolunteerList {
+  items: VolunteerSummary[];
+  nextCursor: string | null;
+}
+
+export interface ManagerList {
+  items: ManagerSummary[];
+}
+
+export interface AreaList {
+  items: Area[];
 }

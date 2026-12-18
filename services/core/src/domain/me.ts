@@ -1,6 +1,20 @@
 // Builds the GET /me response from the stored profile (docs/api/p1-platform-auth.md §3.1). Owner: P1.
-import { hasLiveApproval, type UserRecord } from '@frostlink/backend';
-import type { Me, VolunteerSelf } from '@frostlink/shared';
+import {
+  assertAccess,
+  hasLiveApproval,
+  type AreaRecord,
+  type UserRecord,
+} from '@frostlink/backend';
+import {
+  DUTY_BASE_ROUNDING_DEGREES,
+  DUTY_HOURS,
+  DomainError,
+  roundLatLng,
+  type Me,
+  type UpdateMeRequest,
+  type VolunteerSelf,
+} from '@frostlink/shared';
+import { findAreaContaining } from './areas.ts';
 
 function volunteerView(user: UserRecord, now: Date): VolunteerSelf | null {
   if (user.volunteerStatus === 'NOT_APPLIED' || !user.applicationAreaId) return null;
@@ -49,4 +63,59 @@ export function toMe(user: UserRecord, now: Date): Me {
     volunteer: volunteerView(user, now),
     createdAt: user.createdAt,
   };
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * PUT /me (VOL-1, VOL-2; p1 doc §3.2). Returns the updated profile; the caller saves it.
+ * `approvedAreas` are the areas the volunteer is approved for.
+ */
+export function updateMe(
+  user: UserRecord,
+  request: UpdateMeRequest,
+  approvedAreas: AreaRecord[],
+  now: Date,
+): UserRecord {
+  const next: UserRecord = { ...user };
+  if (request.displayName !== undefined) next.displayName = request.displayName;
+
+  if (request.preferences === undefined && request.duty === undefined) return next;
+  // Preferences and duty are for live, unsuspended volunteers only (TRU-1).
+  assertAccess(user, 'APPROVED_VOLUNTEER', now);
+
+  const { travelKm, offersNow } = request.preferences ?? {};
+  if (travelKm !== undefined) next.travelKm = travelKm;
+  if (offersNow !== undefined) {
+    const notApproved = offersNow.filter((job) => !user.approvalJobTypes.includes(job));
+    if (notApproved.length > 0) {
+      throw new DomainError('JOB_TYPE_NOT_APPROVED', 'Some job types are not approved', {
+        field: 'body.preferences.offersNow',
+        details: { notApproved },
+      });
+    }
+    next.offersNow = [...new Set(offersNow)];
+  }
+
+  if (request.duty?.onDuty === true) {
+    const area = findAreaContaining(
+      approvedAreas.filter((a) => user.approvalAreaIds.includes(a.areaId)),
+      request.duty.base,
+    );
+    if (!area) {
+      throw new DomainError('OUTSIDE_APPROVED_AREA', 'Duty base is outside your approved areas', {
+        field: 'body.duty.base',
+      });
+    }
+    // Duty length is real time, not divided by TIME_SCALE (p1 doc §3.2).
+    next.onDutyUntil = new Date(now.getTime() + DUTY_HOURS * HOUR_MS).toISOString();
+    next.dutyArea = area.areaId;
+    next.dutyBase = roundLatLng(request.duty.base, DUTY_BASE_ROUNDING_DEGREES);
+  } else if (request.duty?.onDuty === false) {
+    // Going off duty deletes the base (SAF-8) and leaves the byAreaDuty index (VOL-2).
+    next.onDutyUntil = null;
+    next.dutyArea = null;
+    next.dutyBase = null;
+  }
+  return next;
 }
