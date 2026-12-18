@@ -9,6 +9,7 @@ import {
   DUTY_BASE_ROUNDING_DEGREES,
   DUTY_HOURS,
   DomainError,
+  HOME_ROUNDING_DEGREES,
   roundLatLng,
   type Me,
   type UpdateMeRequest,
@@ -60,6 +61,7 @@ export function toMe(user: UserRecord, now: Date): Me {
     managerOf: user.managerOf,
     managerGroup: user.managerGroup,
     openReports: user.openReports,
+    home: user.home,
     volunteer: volunteerView(user, now),
     createdAt: user.createdAt,
   };
@@ -79,6 +81,10 @@ export function updateMe(
 ): UserRecord {
   const next: UserRecord = { ...user };
   if (request.displayName !== undefined) next.displayName = request.displayName;
+  // Alerts near home are for every user, not only volunteers (HOM-1).
+  if (request.home !== undefined) {
+    next.home = request.home === null ? null : roundLatLng(request.home, HOME_ROUNDING_DEGREES);
+  }
 
   if (request.preferences === undefined && request.duty === undefined) return next;
   // Preferences and duty are for live, unsuspended volunteers only (TRU-1).

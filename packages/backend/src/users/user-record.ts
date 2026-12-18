@@ -40,6 +40,8 @@ export interface UserRecord {
   /** The approved area that contains dutyBase; the byAreaDuty GSI key (VOL-2). */
   dutyArea: AreaId | null;
   dutyBase: LatLng | null;
+  /** Opt-in home for alerts near home, rounded to ~100 m (HOM-1). Never shown to others (HOM-5). */
+  home: LatLng | null;
   activeIncidentId: Ulid | null;
   openReports: number;
   confirmedJobs: number;
@@ -78,6 +80,7 @@ export function newUserRecord(userId: UserId, email: string, now: Date): UserRec
     onDutyUntil: null,
     dutyArea: null,
     dutyBase: null,
+    home: null,
     activeIncidentId: null,
     openReports: 0,
     confirmedJobs: 0,

@@ -77,3 +77,12 @@ describe('volunteerListKey', () => {
     );
   });
 });
+
+describe('homeCell', () => {
+  it('HOM-1: only users with a home are in byHomeCell', () => {
+    const base = newUserRecord(USER_ID, 'v@example.com', NOW);
+    expect(toUserItem(base)).not.toHaveProperty('homeCell');
+    const item = toUserItem({ ...base, home: { lat: 23.814, lng: 86.441 } });
+    expect(item.homeCell).toMatch(/^[0-9b-hjkmnp-z]{5}$/);
+  });
+});

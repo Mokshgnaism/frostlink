@@ -307,6 +307,18 @@ The core app saves a request and its event together, then moves on. It never cal
 
 AWS limits behind NOT-6: a connection closes after [10 idle minutes or 2 hours in total](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-execution-service-websocket-limits-table.html).
 
+### Alerts near home (added 18 December by team decision)
+
+Residents can opt in to hear about dangers near where they live. This is the only alert sent to people who are not volunteers. It is still in-app only, so a closed app sees it in the inbox when it is next opened.
+
+| ID | Requirement | Done when | Priority |
+| --- | --- | --- | --- |
+| HOM-1 | Any signed-in user may save one home location; it is optional, rounded to about 100 metres, and can be deleted | Deleting it removes it at once, and no alert is sent to that user after that | P0 (added) |
+| HOM-2 | A new disaster or road block alerts every opted-in user whose home is within 1 km, at once, labelled Unverified | A test user with a home 800 m away gets the alert; one 1.5 km away does not | P0 (added) |
+| HOM-3 | When a manager verifies or clears it, the same users get a second alert with the new label | The second alert names Verified or Cleared | P0 (added) |
+| HOM-4 | Help requests never send home alerts | A blankets request near a saved home sends no home alert | P0 (added) |
+| HOM-5 | A home location is never shown to anyone else, logged or put in a message | Alerts carry only the category, the label and a rough distance (as `NOT-7`) | P0 (added) |
+
 ## Sign-in codes
 
 Users sign in with a one-time code sent by email; there are no passwords. This is the only email FrostLink sends, and it does not pass through the notification service.
@@ -456,7 +468,7 @@ An action that is not valid in the current state returns 409 with the current st
 
 ## Build order, tests and final scope
 
-These requirements are final as of 18 December. Anything new goes to P2 until the submission is in.
+These requirements are final as of 18 December. Anything new goes to P2 until the submission is in. **Exception:** the team added "Alerts near home" (`HOM-1`…`HOM-5`) on 18 December.
 
 P0 needs seven screens: sign-in, report, incident status, volunteer home, active job, volunteer application and manager queue. The inbox is a panel on every screen.
 
