@@ -1,6 +1,6 @@
 # FrostLink progress
 
-**Last updated:** 2026-12-18 20:45 IST by Mokshgna_agent · **Submission:** Sun 20 Dec 2026, 23:59 IST (team target 21:00)
+**Last updated:** 2026-12-18 23:30 IST by Mokshgna_agent · **Submission:** Sun 20 Dec 2026, 23:59 IST (team target 21:00)
 
 Every pull request updates this file ([CLAUDE.md](CLAUDE.md), rule 6). Keep it short and true. ✅ done and tested · 🚧 in progress · ⏳ not started · ❌ broken
 
@@ -55,7 +55,9 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 | `GET /areas` | P1 | ✅ deployed, live-checked | #7 |
 | `Idempotency-Key` replay in `withApi` (`QUA-2`, API side) | P1 | ✅ deployed, live-checked (replay, reused key 422, missing key 400) | #9 |
 | `PUT /me { home }` (alerts near home) | P1 | ✅ deployed, live-checked | #8 |
-| `/reports*`, `/incidents/*`, `/photo-links`, `/manager/queue`, `/manager/incidents/*`, notify stack | P2, P3 | ⏳ | |
+| `POST /photo-links` (kind `PROFILE` only) | P1 for P2 | ✅ deployed, live-checked (link, upload, size limit) | #10 |
+| Web app (`apps/web`): sign-in, home, report form, profile and home alerts, application, volunteer approvals, managers | P1 for P4 | ✅ deployed to Amplify; screens checked at 390 px against dev | #10 |
+| `/reports*`, `/incidents/*`, photo kinds for incidents, `/manager/queue`, `/manager/incidents/*`, notify stack | P2, P3 | ⏳ | |
 
 ## 4. Deployed (dev, `ap-south-1`, account `926095813520`)
 
@@ -68,6 +70,8 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 | Test client (dev only, admin password auth) | `7535d4h7a5ea9k0kc6b7caclqa` |
 | Users table | `frostlink-dev-users` |
 | Idempotency table | `frostlink-dev-idempotency` (TTL 1 h; env `IDEMPOTENCY_TABLE` on every core function) |
+| **Web app** | **https://dev.d3rnwi7ovrs97.amplifyapp.com** (Amplify app `frostlink-dev`, SSM `/frostlink/dev/web-app-url`); deploy: `corepack pnpm --filter @frostlink/scripts deploy-web -- --stage dev` |
+| Photos bucket | `frostlink-dev-photos-926095813520` (private; presigned POST/GET only; env `PHOTOS_BUCKET`) |
 | Seeded data | Area `iitism-campus` (IIT (ISM) campus, 1.5 km); 10 test accounts `test.*@example.com` (admin, manager1–2, volunteer1–4 APPROVED, volunteer5 TRUSTED, applicant, reporter); Mokshgnaism's account is admin |
 | Test password | SSM SecureString `/frostlink/dev/test-account-password` (all test accounts) |
 | Test client ID | SSM `/frostlink/dev/test-client-id` |
@@ -83,6 +87,10 @@ Newest first. Add every problem that cost more than ten minutes, so nobody hits 
 
 | When | Problem | Fix or workaround |
 | --- | --- | --- |
+| 18 Dec | **Sign-in codes are 8 digits, not 6.** Cognito's native passwordless `EMAIL_OTP` sends 8-digit codes and the length can't be changed; the screen assumed 6 (found by the user) | Code input is now 8 boxes; text and design doc say 8 |
+| 18 Dec | A route that doesn't exist yet (`POST /reports`) answers without CORS headers, so the browser reports a CORS error and the app can't tell it from a dropped network | The app has `VITE_REPORTS_LIVE` (off): until intake is deployed the review step says reports can't be sent yet and keeps the draft |
+| 18 Dec | `deploy-web` couldn't zip: `powershell`/`zip` aren't on every PATH (Node got ENOENT) | `scripts/lib/zip.ts` writes the zip with `node:zlib`, no external tools |
+| 18 Dec | Listing volunteers as admin (or a manager of 2+ areas) needs `?areaId=` | The web list picks the first area and shows an area chooser when there are several |
 | 18 Dec | Powertools Idempotency would have saved error responses too and keyed on the whole event, not the user | Wrote a ~100-line store in `packages/backend/src/idempotency/`: per-user keys, only 2xx saved, stale locks (30 s) taken over by a retry of the same request |
 | 18 Dec | A new GSI can't be queried while it backfills (`ValidationException: Cannot read from backfilling global secondary index`), even after `sam deploy` says it's done | Wait until `describe-table` shows the index `ACTIVE` (took ~5 min on an almost empty table) |
 | 18 Dec | Smoke checks failed on a second run because history items (`APPROVAL#…`) from the first run were still there | `seed.ts` now deletes test accounts' history, so every run starts the same |
@@ -109,7 +117,7 @@ Newest first. Add every problem that cost more than ten minutes, so nobody hits 
 
 | Who | Next |
 | --- | --- |
-| P1 | CloudWatch alarms + X-Ray dashboard; then help P4 with the sign-in, application and approval screens |
+| P1 | Verify testers' emails in SES when the team sends them; CloudWatch alarms + X-Ray dashboard; code-split the web bundle (231 KB gzip, mostly Amplify) |
 | P2 | Incident schemas and transition table in `packages/shared`; core tables; `createIncidentFromReport()` |
 | P3 | Notify stack skeleton; Events item shape (with P2); manager queue format |
-| P4 | App shell, sign-in screen against the dev user pool (IDs above) |
+| P4 | Incident status page, volunteer offers and active job, manager queue, inbox panel: on the components in `apps/web/src/components/ui`, following `apps/web/DESIGN.md` |

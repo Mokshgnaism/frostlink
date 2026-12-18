@@ -59,6 +59,9 @@ export const HOME_ALERT_RADIUS_M = 1000;
 /** Geohash precision of the byHomeCell index (≈ 4.9 km cells; a 1 km circle needs ≤ 9 of them). */
 export const HOME_CELL_PRECISION = 5;
 
+/** Version of the safety rules shown on the application screen (apps/web, locales apply.rules). */
+export const SAFETY_RULES_VERSION = '2026-12-18';
+
 /** The pilot needs at least this many managers per area (p1 doc §3.8). */
 export const MIN_MANAGERS_PER_AREA = 2;
 

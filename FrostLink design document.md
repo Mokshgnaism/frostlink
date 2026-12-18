@@ -55,7 +55,7 @@ The whole project is TypeScript, in a **pnpm workspaces** monorepo. All four peo
 | --- | --- | --- |
 | Region | **ap-south-1 (Mumbai)** | Lowest latency for Indian users; all services below are available there (verify Bedrock, §3.3) |
 | Web app | **React 19 + Vite + TypeScript**, Tailwind CSS, TanStack Query, React Router, `vite-plugin-pwa` | Installable PWA works on any phone without an app store; one language end to end |
-| Hosting | **AWS Amplify Hosting** | HTTPS + CDN + preview branches with one `git push` |
+| Hosting | **AWS Amplify Hosting** (app `WebApp` in the core template; deployed as a zip by `scripts/deploy-web.ts`, so no Git token) | HTTPS + CDN; CORS and the photo bucket allow its `https://<stage>.<app>.amplifyapp.com` origin |
 | Sign-in | **Amazon Cognito (Essentials) passwordless email OTP** + **Amazon SES** | Cognito generates, expires (`OTP-2`) and rate-limits (`OTP-4`) codes; no auth code to write |
 | Client auth library | `aws-amplify` v6 **Auth category only** (`signIn` with `USER_AUTH`, `preferredChallenge: 'EMAIL_OTP'`) | Handles tokens/refresh; we skip the rest of Amplify to stay lean |
 | REST API | **API Gateway HTTP API** + **JWT authorizer** (Cognito) | Cheaper and faster than REST API; native JWT check. (No WAF on HTTP API — accepted, see §8) |
@@ -473,6 +473,7 @@ notifier: for each recipient → Put Inbox (attribute_not_exists) → if new, Po
 
 ### 6.12 Photos
 
+- `kind: "PROFILE"` (volunteer application) is live: key `profile/<userId>/<uuid>.jpg`, ≤ 2 MB; the application must use a key under the caller's own ID, and managers get a 5-minute presigned GET as `photoUrl`. Incident kinds are added by P2.
 - `POST /photo-links` returns a **presigned POST** with `content-length-range` 0–5 MB and `image/jpeg` only, key `inc/<id>/<kind>/<uuid>.jpg`.
 - In-app camera (`<input capture="environment">`) records time and GPS at capture; gallery photos are labelled "not live". A web app cannot prove a photo is live; the label says what the app saw, not more.
 - **P1:** S3 event → Lambda → Rekognition `DetectFaces` → faces blurred with `sharp` before the photo becomes viewable (`SAF-5`).
@@ -523,7 +524,7 @@ Mobile-first, 360 px wide (`QUA-1`), text contrast WCAG AA, every status shown a
 
 | Screen | Primary action | Key details |
 | --- | --- | --- |
-| Sign-in | Send code → enter code | 6 boxes, resend countdown, same text for new and known emails |
+| Sign-in | Send code → enter code | 8 boxes (Cognito's passwordless email codes are 8 digits; not configurable), resend countdown, same text for new and known emails |
 | Report | Submit | Step 1 pick type (3 big cards). Disaster or "hurt/trapped" → red **Call 112** button first. Location: GPS or drag pin, plus landmark. Draft saved to IndexedDB on every change |
 | Incident status | Confirm / Not received | Timeline in plain words ("Ravi didn't start in 15 min, so we offered it to the next volunteer"); volunteer card with first name, photo, approving group (`TRU-7`); ETA; "Something is wrong" |
 | Volunteer home | Go on duty | Offers list (category, rough distance, places left), duty timer, travel limit |
@@ -533,7 +534,7 @@ Mobile-first, 360 px wide (`QUA-1`), text contrast WCAG AA, every status shown a
 
 Inbox: a bell in the header on every screen, with a slide-over panel.
 
-Visual direction: a dark "winter night" base with one warm accent (amber) for every action and for lit windows. The same palette carries into the Warm Street (P1), so the product looks like one thing. Large type (≥ 16 px body) and 48 px touch targets for cold fingers and gloves.
+Visual direction: a dark "winter night" base with one warm accent (amber) for every action and for lit windows. The full token system, type choices (Atkinson Hyperlegible Next for reading, Overpass for signage) and principles are in [apps/web/DESIGN.md](apps/web/DESIGN.md). The same palette carries into the Warm Street (P1), so the product looks like one thing. Large type (≥ 16 px body) and 48 px touch targets for cold fingers and gloves.
 
 ### 9.1 Warmth Missions (P1, after all 13 tests pass)
 

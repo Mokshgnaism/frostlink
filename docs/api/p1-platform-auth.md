@@ -264,7 +264,7 @@ Step 1 of approval: **Apply**. Steps 2–4 (meet, agree, approve) happen in pers
 interface VolunteerApplicationRequest {
   fullName: string;                 // 2–80 chars
   displayName: string;              // first name shown to reporters, 1–40
-  photoKey: string;                 // from POST /photo-links with kind "PROFILE" (needs P2, §6)
+  photoKey: string;                 // from POST /photo-links with kind "PROFILE" (§3.10); must be under profile/<your userId>/
   organisation: string;             // college or organisation, 2–100
   areaId: AreaId;                   // from GET /areas
   helpOffered: JobType[];           // at least 1
@@ -303,7 +303,7 @@ interface VolunteerSummary {
   userId: UserId;
   fullName: string;
   displayName: string;
-  photoUrl: string | null;          // presigned, 5 min; null until profile photos exist (needs P2, §6)
+  photoUrl: string | null;          // presigned GET, 5 min; null if the volunteer has no photo
   organisation: string;
   areaId: AreaId;
   status: Exclude<VolunteerStatus, 'NOT_APPLIED'>;
@@ -551,11 +551,35 @@ withApi(
 
 ---
 
+### 3.10 `POST /photo-links` (kind `PROFILE`)
+
+An upload link for one JPEG. P1 serves `PROFILE` (the application photo); P2 adds the incident kinds to `PHOTO_KINDS` in `packages/shared/src/photos.ts` and to this handler.
+
+**Who:** any signed-in user. **Not idempotent:** every call is a new link (`idempotent: false`), so no `Idempotency-Key` is needed.
+
+**Request:** `{ "kind": "PROFILE" }`
+
+**Response `200`**
+
+```ts
+interface PhotoLink {
+  url: string;                      // S3 bucket URL: POST multipart form data here
+  fields: Record<string, string>;   // append these first, then the file as "file"
+  key: string;                      // profile/<userId>/<uuid>.jpg: send as photoKey
+  maxBytes: number;                 // 2 MB for PROFILE; S3 refuses larger files (400)
+  expiresAt: IsoDateTime;           // the link works for 5 minutes
+}
+```
+
+The file must be `image/jpeg`; the web app shrinks it on the phone (≤ 900 px) and re-encodes it as JPEG, which also drops EXIF location data. The bucket is private; managers see the photo only through `photoUrl` (5-minute presigned GET).
+
+---
+
 ## 6. Needs from other sections
 
 | From | Need | Why | Status |
 | --- | --- | --- | --- |
-| P2 | `POST /photo-links` accepts `kind: "PROFILE"` (one photo, 2 MB) | Application photo (§3.3) | ⏳ ask P2 |
+| P2 | `POST /photo-links` accepts `kind: "PROFILE"` (one photo, 2 MB) | Application photo (§3.3) | ✅ built by P1 (§3.10); P2 adds incident kinds |
 | P2 | Export `returnPlace(userId, reason)` from the domain | Suspension must free the volunteer's place (§3.6) | ⏳ ask P2 |
 | P2 | Event item shape and `notify[]` format in `packages/shared` | P1 writes `VOLUNTEER_*` events | ⏳ ask P2 |
 | P3 | Manager-queue item format and the priority-6 key | Applications appear in the queue (§3.3) | ⏳ ask P3 |
@@ -584,7 +608,7 @@ withApi(
 
 ## 8. Status and live check
 
-All endpoints in §3 are **deployed to dev** (see [PROGRESS.md](../../PROGRESS.md)). Not done yet: `photoUrl` (needs P2's photo links), `VOLUNTEER_*` events and the manager-queue item (need P2's Events table and P3's queue format), and returning a suspended volunteer's place (needs P2's `returnPlace`). `Idempotency-Key` replay is live (#9).
+All endpoints in §3 are **deployed to dev** (see [PROGRESS.md](../../PROGRESS.md)). Not done yet: `VOLUNTEER_*` events and the manager-queue item (need P2's Events table and P3's queue format), and returning a suspended volunteer's place (needs P2's `returnPlace`). `Idempotency-Key` replay is live (#9).
 
 ```bash
 # AWS credentials for the dev account, region ap-south-1

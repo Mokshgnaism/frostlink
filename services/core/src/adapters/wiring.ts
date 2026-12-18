@@ -4,6 +4,7 @@ import {
   DynamoAreaStore,
   DynamoIdempotencyStore,
   DynamoUserStore,
+  S3PhotoStore,
   type ApiDeps,
 } from '@frostlink/backend';
 import type { UserPorts } from '../domain/user-use-cases.ts';
@@ -15,4 +16,5 @@ export const userStore = new DynamoUserStore(usersTable);
 export const areaStore = new DynamoAreaStore(usersTable);
 export const idempotency = new DynamoIdempotencyStore(process.env.IDEMPOTENCY_TABLE ?? '');
 export const apiDeps: ApiDeps = { userStore, logger, idempotency };
-export const userPorts: UserPorts = { users: userStore, areas: areaStore };
+export const photoStore = new S3PhotoStore(process.env.PHOTOS_BUCKET ?? '');
+export const userPorts: UserPorts = { users: userStore, areas: areaStore, photos: photoStore };
