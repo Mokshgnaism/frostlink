@@ -1,0 +1,204 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  FrostLink core stack: sign-in (Cognito email codes through SES) and the Users table.
+  Owner of this file: P1. Other sections add their resources in clearly marked blocks
+  after agreeing with P1 (CLAUDE.md, team ownership).
+
+Parameters:
+  Stage:
+    Type: String
+    AllowedValues: [dev, prod]
+    Default: dev
+  SesFromEmail:
+    Type: String
+    Description: Verified SES identity that sends sign-in codes, e.g. no-reply@example.com
+  SesIdentityArn:
+    Type: String
+    Description: ARN of that SES identity (arn:aws:ses:ap-south-1:<account>:identity/<email or domain>)
+  WebAppOrigin:
+    Type: String
+    Default: http://localhost:5173
+    Description: Origin of the web app, for CORS later (Amplify URL in prod)
+
+Conditions:
+  IsDev: !Equals [!Ref Stage, dev]
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [arm64]
+    MemorySize: 256
+    Timeout: 10
+    Tracing: Active
+    Environment:
+      Variables:
+        STAGE: !Ref Stage
+        POWERTOOLS_SERVICE_NAME: frostlink-core
+        NODE_OPTIONS: --enable-source-maps
+
+Resources:
+  # ---------------------------------------------------------------- Sign-in (P1)
+
+  # Auto-confirms new users so they get exactly one code (OTP-1, OTP-5; design §6.11).
+  PreSignUpFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-pre-sign-up
+      Handler: index.handler
+      CodeUri: dist/pre-sign-up/ # built by `pnpm --filter @frostlink/core build`
+      Description: Cognito pre-sign-up trigger; auto-confirms and verifies email
+      Events:
+        CognitoPreSignUp:
+          Type: Cognito
+          Properties:
+            UserPool: !Ref UserPool
+            Trigger: PreSignUp
+
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub frostlink-${Stage}
+      UserPoolTier: ESSENTIALS
+      UsernameAttributes: [email]
+      UsernameConfiguration:
+        CaseSensitive: false
+      AutoVerifiedAttributes: [email]
+      Schema:
+        - Name: email
+          AttributeDataType: String
+          Required: true
+          Mutable: true
+      Policies:
+        SignInPolicy:
+          # Cognito requires PASSWORD in this list. The web client offers only EMAIL_OTP;
+          # passwords are used only by the dev-only test client.
+          AllowedFirstAuthFactors: [PASSWORD, EMAIL_OTP]
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+      EmailConfiguration:
+        EmailSendingAccount: DEVELOPER
+        From: !Sub FrostLink <${SesFromEmail}>
+        SourceArn: !Ref SesIdentityArn
+      DeletionProtection: !If [IsDev, INACTIVE, ACTIVE]
+
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      # Cognito needs a domain for choice-based sign-in. Our UI does not use the hosted pages.
+      Domain: !Sub frostlink-${Stage}-${AWS::AccountId}
+      UserPoolId: !Ref UserPool
+      ManagedLoginVersion: 2
+
+  WebClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub frostlink-${Stage}-web
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED # OTP-5
+      EnableTokenRevocation: true
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      RefreshTokenValidity: 30
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+        RefreshToken: days
+
+  # Dev only: lets scripts/scenarios sign in without reading email (design §10).
+  TestClient:
+    Type: AWS::Cognito::UserPoolClient
+    Condition: IsDev
+    Properties:
+      ClientName: !Sub frostlink-${Stage}-test
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_ADMIN_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+
+  # ---------------------------------------------------------------- Users table (P1)
+
+  # Keys and GSIs: docs/api/p1-platform-auth.md §4.
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub frostlink-${Stage}-users
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+        - { AttributeName: email, AttributeType: S }
+        - { AttributeName: applicationAreaId, AttributeType: S }
+        - { AttributeName: statusSubmittedAt, AttributeType: S }
+        - { AttributeName: dutyArea, AttributeType: S }
+        - { AttributeName: onDutyUntil, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: byEmail
+          KeySchema:
+            - { AttributeName: email, KeyType: HASH }
+          Projection: { ProjectionType: KEYS_ONLY }
+        - IndexName: byAreaStatus
+          KeySchema:
+            - { AttributeName: applicationAreaId, KeyType: HASH }
+            - { AttributeName: statusSubmittedAt, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+        - IndexName: byAreaDuty # sparse: only volunteers on duty have dutyArea (VOL-2)
+          KeySchema:
+            - { AttributeName: dutyArea, KeyType: HASH }
+            - { AttributeName: onDutyUntil, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      DeletionProtectionEnabled: !If [IsDev, false, true]
+
+  # ---------------------------------------------------------------- Shared config (P1)
+
+  # Other stacks and the web app read these instead of hard-coding IDs.
+  UserPoolIdParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /frostlink/${Stage}/user-pool-id
+      Type: String
+      Value: !Ref UserPool
+
+  WebClientIdParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /frostlink/${Stage}/web-client-id
+      Type: String
+      Value: !Ref WebClient
+
+  UsersTableNameParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /frostlink/${Stage}/users-table-name
+      Type: String
+      Value: !Ref UsersTable
+
+Outputs:
+  UserPoolId:
+    Value: !Ref UserPool
+  WebClientId:
+    Value: !Ref WebClient
+  TestClientId:
+    Condition: IsDev
+    Value: !Ref TestClient
+  UsersTableName:
+    Value: !Ref UsersTable
+  WebAppOrigin:
+    Value: !Ref WebAppOrigin

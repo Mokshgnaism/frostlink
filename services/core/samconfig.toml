@@ -1,0 +1,26 @@
+# SAM settings for the core stack. Personal overrides go in samconfig.local.toml (git-ignored).
+version = 0.1
+
+[default.global.parameters]
+region = "ap-south-1"
+
+[default.build.parameters]
+cached = true
+parallel = true
+
+[default.deploy.parameters]
+stack_name = "frostlink-core-dev"
+capabilities = "CAPABILITY_IAM CAPABILITY_AUTO_EXPAND"
+resolve_s3 = true
+confirm_changeset = false
+fail_on_empty_changeset = false
+# SesFromEmail and SesIdentityArn are per account; pass them on the command line:
+#   sam deploy --parameter-overrides Stage=dev SesFromEmail=<email> SesIdentityArn=<arn>
+parameter_overrides = "Stage=dev"
+
+[prod.deploy.parameters]
+stack_name = "frostlink-core-prod"
+capabilities = "CAPABILITY_IAM CAPABILITY_AUTO_EXPAND"
+resolve_s3 = true
+confirm_changeset = true
+parameter_overrides = "Stage=prod"
