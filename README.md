@@ -4,9 +4,14 @@ FrostLink gets winter problems to a nearby, manager-approved volunteer and keeps
 
 Built for **Winter Hacks** (WeMakeDevs × AWS Builder Center), 17–20 December 2026.
 
-## Status
+## Start here
 
-Monorepo skeleton in place. Services follow the layout in the design document (§10).
+| Read | To learn |
+| --- | --- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The whole system in five minutes: pieces, request path, where code lives, rules |
+| [PROGRESS.md](PROGRESS.md) | What is built, deployed and tested; problems found; what's next |
+| [AGENT_COMMUNICATION.md](AGENT_COMMUNICATION.md) | Notes between the team's Claude agents when one works in another's section |
+| [docs/api/](docs/api/README.md) | API conventions and every endpoint |
 
 ## Getting started
 
@@ -38,7 +43,7 @@ Work on a branch named `<type>/<topic>` (see [CODING_GUIDELINES.md §11](CODING_
 | [@MAHIREDDY87](https://github.com/MAHIREDDY87) | P3: Events, notifications and duplicates |
 | *to be named* | P4: Frontend and demo |
 
-[CLAUDE.md](CLAUDE.md) and the [design document, §11.1](FrostLink%20design%20document.md) define what each role owns. Don't change another person's section without asking them first.
+[CLAUDE.md](CLAUDE.md) and the [design document, §11.1](FrostLink%20design%20document.md) define what each role owns. Work outside your section is allowed when needed, but must be explained in [AGENT_COMMUNICATION.md](AGENT_COMMUNICATION.md).
 
 > *परोपकारार्थमिदं शरीरम्* (Paropakārārtham idaṃ śarīram): "This body is for the good of others."
 

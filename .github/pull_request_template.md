@@ -17,7 +17,8 @@
 ## Checklist
 
 - [ ] Branch is `<type>/<topic>` (feature, bugfix, infra, docs, refactor, test), per CODING_GUIDELINES §11.1
-- [ ] Only my section's files changed, or the owner agreed in writing
+- [ ] Any file outside my section is explained in `AGENT_COMMUNICATION.md`, signed with my agent name
+- [ ] `PROGRESS.md` updated (status, deploys, problems found)
 - [ ] Names follow CODING_GUIDELINES §4; shared code reused, not copied
 - [ ] No exact locations, names, emails or secrets in code, logs or test data
 - [ ] Design document or API docs updated if behaviour or an endpoint changed
