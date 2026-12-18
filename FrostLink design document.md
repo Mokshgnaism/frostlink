@@ -60,7 +60,7 @@ The whole project is TypeScript, in a **pnpm workspaces** monorepo. All four peo
 | Client auth library | `aws-amplify` v6 **Auth category only** (`signIn` with `USER_AUTH`, `preferredChallenge: 'EMAIL_OTP'`) | Handles tokens/refresh; we skip the rest of Amplify to stay lean |
 | REST API | **API Gateway HTTP API** + **JWT authorizer** (Cognito) | Cheaper and faster than REST API; native JWT check. (No WAF on HTTP API — accepted, see §8) |
 | Compute | **AWS Lambda**, Node.js 22, **arm64**, TypeScript bundled with esbuild | Cheapest, fastest cold start for Node; same types as the web app |
-| Lambda toolkit | **Powertools for AWS Lambda (TypeScript)**: Logger, Tracer, Idempotency, Parser (Zod) | Idempotency gives `QUA-2` for free; structured logs; X-Ray traces |
+| Lambda toolkit | **Powertools for AWS Lambda (TypeScript)**: Logger, Tracer. Idempotency is a small store inside `withApi` (`packages/backend/src/idempotency/`) | `QUA-2`: keys are scoped per user, only 2xx responses are replayed, and no extra dependency; structured logs; X-Ray traces |
 | Validation | **Zod** schemas in a shared package | Same schema validates the form and the API, so both name the same missing field (`REP-2`) |
 | Data | **Amazon DynamoDB** (on-demand), 7 core tables + 2 notifier tables | Conditional writes and `TransactWriteItems` *are* the semaphore and the state machine |
 | Lifecycle workflows | **AWS Step Functions (Standard)**: Search workflow + Place workflow | The visible "keeps looking" engine; the execution graph is the best 10 seconds of the video |
@@ -278,7 +278,7 @@ Tables are split by **who may read them**, not only by entity. Two tables hold p
 | **Intake** | `pk=reportId` | pending report, status `RECEIVED`/`ASK`/`DONE`, result | Stream on → Pipe → FIFO. TTL 1 day |
 | **SecureLocations** 🔒 | `pk=INC#id` \| `REPORT#id` | exact lat/lng, landmark note, meeting point, reporter staying, help-photo keys | **Only** `getLocation`, `sceneReport` and `dedupWorker` roles can touch it. TTL = closedAt + 7 d (`SAF-7`) |
 | **AccessLog** 🔒 | `pk=INC#id`, `sk=<iso>#viewerId` | viewer, role, reason — **no location** | TTL 90 d. Read by managers for `TRU-5` |
-| **Idempotency** | Powertools default | | TTL 1 h |
+| **Idempotency** | `id` = `<userId>#<Idempotency-Key>` | `requestHash` (SHA-256 of method, path, body), `status` `IN_PROGRESS`/`COMPLETED`, saved `response`, `lockedUntil` | TTL `expiresAt` 1 h. No PITR |
 
 ### 5.2 Notify tables
 
@@ -483,7 +483,7 @@ notifier: for each recipient → Put Inbox (attribute_not_exists) → if new, Po
 
 Same routes as the requirements, plus `GET /reports/{id}` (intake result), `GET /incidents/{id}/access-log` (manager, `TRU-5`), and the notify stack's `POST /live/ticket` and `GET /inbox`. Conventions:
 
-- Every write takes an `Idempotency-Key` header (Powertools Idempotency).
+- Every `POST`/`PUT` takes an `Idempotency-Key` header; `withApi` replays a successful response for the same user, key and request for 1 h (`QUA-2`). Routes that must run on every call (`POST /live/ticket`) set `idempotent: false`.
 - Errors: `400 {field, message}`, `403 {reason}`, `409 {state, version}`, `429` for `REP-7`.
 - CORS allows only the Amplify domain (and `localhost` in `dev`).
 - Handlers are grouped into Lambda functions by **permission set**, not one per route, so each role is minimal and cold starts are few:

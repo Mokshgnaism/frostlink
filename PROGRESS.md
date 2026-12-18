@@ -53,7 +53,7 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 | `POST /manager/volunteers/{userId}/decision` | P1 | ✅ deployed, live-checked | #7 |
 | `GET /admin/managers`, `POST /admin/managers` | P1 | ✅ deployed, live-checked | #7 |
 | `GET /areas` | P1 | ✅ deployed, live-checked | #7 |
-| `Idempotency-Key` replay in `withApi` | P1 | ⏳ | |
+| `Idempotency-Key` replay in `withApi` (`QUA-2`, API side) | P1 | ✅ deployed, live-checked (replay, reused key 422, missing key 400) | #9 |
 | `PUT /me { home }` (alerts near home) | P1 | ✅ deployed, live-checked | #8 |
 | `/reports*`, `/incidents/*`, `/photo-links`, `/manager/queue`, `/manager/incidents/*`, notify stack | P2, P3 | ⏳ | |
 
@@ -67,6 +67,7 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 | Web client | `70iqvslsq4a4n1gt9h3etcui9i` (SSM `/frostlink/dev/web-client-id`) |
 | Test client (dev only, admin password auth) | `7535d4h7a5ea9k0kc6b7caclqa` |
 | Users table | `frostlink-dev-users` |
+| Idempotency table | `frostlink-dev-idempotency` (TTL 1 h; env `IDEMPOTENCY_TABLE` on every core function) |
 | Seeded data | Area `iitism-campus` (IIT (ISM) campus, 1.5 km); 10 test accounts `test.*@example.com` (admin, manager1–2, volunteer1–4 APPROVED, volunteer5 TRUSTED, applicant, reporter); Mokshgnaism's account is admin |
 | Test password | SSM SecureString `/frostlink/dev/test-account-password` (all test accounts) |
 | Test client ID | SSM `/frostlink/dev/test-client-id` |
@@ -82,6 +83,7 @@ Newest first. Add every problem that cost more than ten minutes, so nobody hits 
 
 | When | Problem | Fix or workaround |
 | --- | --- | --- |
+| 18 Dec | Powertools Idempotency would have saved error responses too and keyed on the whole event, not the user | Wrote a ~100-line store in `packages/backend/src/idempotency/`: per-user keys, only 2xx saved, stale locks (30 s) taken over by a retry of the same request |
 | 18 Dec | A new GSI can't be queried while it backfills (`ValidationException: Cannot read from backfilling global secondary index`), even after `sam deploy` says it's done | Wait until `describe-table` shows the index `ACTIVE` (took ~5 min on an almost empty table) |
 | 18 Dec | Smoke checks failed on a second run because history items (`APPROVAL#…`) from the first run were still there | `seed.ts` now deletes test accounts' history, so every run starts the same |
 | 18 Dec | **Cognito `sub`s are not RFC 4122 UUIDs** (e.g. `b1839daa-9071-7084-f272-…`), so `z.uuid()` refused every real user ID: all `/{userId}` routes returned 400. Unit tests missed it because they used textbook UUIDs; the live smoke test caught it | `UserIdSchema` is now `z.guid()`, with a regression test using a real sub. **Never use `z.uuid()` for user IDs** |
@@ -107,7 +109,7 @@ Newest first. Add every problem that cost more than ten minutes, so nobody hits 
 
 | Who | Next |
 | --- | --- |
-| P1 | `Idempotency-Key` replay in `withApi`; CloudWatch alarms + X-Ray; then help P4 with the sign-in, application and approval screens |
+| P1 | CloudWatch alarms + X-Ray dashboard; then help P4 with the sign-in, application and approval screens |
 | P2 | Incident schemas and transition table in `packages/shared`; core tables; `createIncidentFromReport()` |
 | P3 | Notify stack skeleton; Events item shape (with P2); manager queue format |
 | P4 | App shell, sign-in screen against the dev user pool (IDs above) |
