@@ -513,7 +513,7 @@ interface Area {
 | Name | Partition key | Sort key | Used by |
 | --- | --- | --- | --- |
 | `byEmail` | `email` | — | `POST /admin/managers` |
-| `byAreaStatus` | `applicationAreaId` | `volunteerStatus#submittedAt` | `GET /manager/volunteers` |
+| `byAreaStatus` | `applicationAreaId` | `statusSubmittedAt` (`<volunteerStatus>#<submittedAt>`) | `GET /manager/volunteers` |
 | `byAreaDuty` (sparse) | `dutyArea` | `onDutyUntil` | P2's `OfferWave` |
 
 ---

@@ -32,8 +32,13 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/*.js'],
+    files: ['**/*.js', '**/*.mjs'],
     ...tseslint.configs.disableTypeChecked,
+  },
+  {
+    // Build scripts may write to the console.
+    files: ['**/build.mjs'],
+    rules: { 'no-console': 'off' },
   },
   prettier,
 );
