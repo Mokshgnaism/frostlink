@@ -6,7 +6,19 @@ Built for **Winter Hacks** (WeMakeDevs × AWS Builder Center), 17–20 December 
 
 ## Status
 
-Design stage. Code will follow the layout in the design document (§10).
+Monorepo skeleton in place. Services follow the layout in the design document (§10).
+
+## Getting started
+
+Needs Node 22 (see `.nvmrc`). pnpm comes through corepack.
+
+```bash
+corepack enable          # once; on Windows run the terminal as administrator, or use "corepack pnpm …" instead
+pnpm install
+pnpm check               # lint, typecheck, unit tests, formatting
+```
+
+Work on a branch named `<type>/<topic>` (see [CODING_GUIDELINES.md §11](CODING_GUIDELINES.md)) and open a pull request using the template.
 
 ## Documents
 
