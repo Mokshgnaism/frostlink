@@ -38,7 +38,7 @@ FrostLink gets a winter problem (someone without a blanket, a fog-blind road blo
 | Frontend | Backend |
 | --- | --- |
 | **React 19 + TypeScript**, built with **Vite** | **Node.js 22 + TypeScript** on **AWS Lambda** (arm64), bundled with esbuild |
-| **Tailwind CSS** for styling | **Powertools for AWS Lambda**: logging, tracing, idempotency, validation |
+| **Tailwind CSS** + `class-variance-authority` (component variants) for styling; **React Hook Form** + `zodResolver` for forms | **Powertools for AWS Lambda**: logging, tracing, idempotency, validation |
 | **React Router** (screens), **TanStack Query** (server data, caching, retries) | **Zod** schemas shared with the frontend through `packages/shared` |
 | **aws-amplify v6, Auth only**: Cognito email-code sign-in | **AWS SDK v3** clients: DynamoDB, Step Functions, Scheduler, Bedrock, S3 |
 | **vite-plugin-pwa**: installable, offline shell; **IndexedDB** (`idb-keyval`) for report drafts | **API Gateway** HTTP API (REST) + WebSocket API (live push) |

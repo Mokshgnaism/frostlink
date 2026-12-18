@@ -14,6 +14,8 @@ Design stage. Code will follow the layout in the design document (§10).
 | --- | --- |
 | [FrostLink functional requirements](FrostLink%20functional%20requirements%20(1).md) ([PDF](FrostLink%20functional%20requirements%20(1).pdf)) | What the product must do: scope, roles, incident lifecycle, requirement IDs, tests |
 | [FrostLink design document](FrostLink%20design%20document.md) | How we build it on AWS: tech stack, architecture diagrams, data model, key flows, security, UI, team split, demo plan |
+| [Coding guidelines](CODING_GUIDELINES.md) | SOLID, reuse, folder layout, naming (camelCase / PascalCase / UPPER_SNAKE_CASE / kebab-case), testing, Git workflow |
+| [CLAUDE.md](CLAUDE.md) | Rules and context for Claude Code when working in this repo |
 
 ## Tech stack (summary)
 
