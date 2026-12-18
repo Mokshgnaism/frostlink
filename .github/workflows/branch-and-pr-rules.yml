@@ -1,0 +1,69 @@
+name: Branch and PR rules
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  branch-name:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check branch name (CODING_GUIDELINES §11.1)
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::Branch '$BRANCH': $1"; echo "Use feature/<what> or bugfix/<where>-<what>. See CODING_GUIDELINES.md §11.1."; exit 1; }
+
+          [ "${#BRANCH}" -le 40 ] || fail "is ${#BRANCH} characters; the limit is 40."
+
+          feature_re='^feature/[a-z0-9]+(-[a-z0-9]+){0,4}$'
+          bugfix_re='^bugfix/[a-z0-9]+(-[a-z0-9]+){1,4}$'
+          if [[ ! "$BRANCH" =~ $feature_re && ! "$BRANCH" =~ $bugfix_re ]]; then
+            fail "must be feature/<1-5 words> or bugfix/<where>-<what> (2-5 words), lowercase and hyphens only."
+          fi
+
+          topic="${BRANCH#*/}"
+          generic=" feature bugfix fix bug bugs update updates change changes misc wip test tests temp stuff work new final code issue "
+          specific=0
+          for word in ${topic//-/ }; do
+            [[ "$generic" == *" $word "* ]] || specific=1
+          done
+          [ "$specific" -eq 1 ] || fail "only uses generic words; say what the branch adds or fixes."
+
+          if [[ "$BRANCH" == bugfix/* ]]; then
+            where="${topic%%-*}"
+            areas=" auth me volunteers admin areas infra ci shared reports dedup incidents places location scene workflows timers queue notify inbox ws photos web docs "
+            [[ "$areas" == *" $where "* ]] || fail "'$where' is not a known area. Start a bug fix with one of:$areas"
+          fi
+
+          echo "Branch name OK: $BRANCH"
+
+  pr-description:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check PR description (CODING_GUIDELINES §11.2)
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        shell: python
+        run: |
+          import os, re, sys
+
+          body = re.sub(r"<!--.*?-->", "", os.environ.get("BODY") or "", flags=re.S)
+
+          def section(title):
+              match = re.search(
+                  r"^##\s+" + re.escape(title) + r"\s*$(.*?)(?=^##\s|\Z)", body, flags=re.M | re.S
+              )
+              return match.group(1).strip() if match else ""
+
+          missing = [t for t in ("What was solved", "How") if len(section(t)) < 20]
+          for title in missing:
+              print(f"::error::PR description: section '## {title}' is missing or too short (at least 20 characters).")
+          if missing:
+              print("Fill in the template in .github/pull_request_template.md.")
+              sys.exit(1)
+          print("PR description OK")
