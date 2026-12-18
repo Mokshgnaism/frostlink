@@ -15,6 +15,9 @@ export const config = {
     'VITE_WEB_CLIENT_ID',
     import.meta.env.VITE_WEB_CLIENT_ID as string | undefined,
   ),
+  /** Amazon Location key for map tiles; empty means no map, and the dial alone still works. */
+  mapKey: (import.meta.env.VITE_MAP_KEY as string | undefined) ?? '',
+  mapRegion: 'ap-south-1',
   /** POST /reports exists on this stage (P3's intake). Until then the form keeps drafts only. */
   reportsLive: import.meta.env.VITE_REPORTS_LIVE === 'true',
 } as const;

@@ -183,7 +183,12 @@
     "instrumentIdle": "Location not taken yet",
     "coordinates": "{{lat}}, {{lng}}",
     "skip": "Describe it instead",
-    "ringKm": "{{km}} km"
+    "ringKm": "{{km}} km",
+    "mapLabel": "Map of where you are. Tap the map or drag the pin to the exact spot.",
+    "mapHint": "Tap the map or drag the pin to the exact spot.",
+    "pinLabel": "Report pin",
+    "pinPlaced": "Pin placed by you",
+    "pinPlacedHint": "Drag it again if it's not quite right. A landmark still helps in fog."
   },
   "me": {
     "title": "Your profile",

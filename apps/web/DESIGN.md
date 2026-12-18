@@ -71,7 +71,7 @@ Single column, left-aligned, max 28 rem, centred on wide screens. A slim top bar
 ## Principles
 
 1. **Only what you can press is lit.** Amber means "you can act". Never use it for decoration, headings or charts.
-2. **One bold thing:** the location fix instrument. Everything else stays quiet: fog surfaces, no gradients, no glows except on the lit button.
+2. **One bold thing:** the location fix instrument. Everything else stays quiet: fog surfaces, no gradients, no glows except on the lit button. Once there is a fix, the dial shrinks and a dark map (Amazon Location, Standard style, Dark scheme, land recoloured to `night`) shows the same accuracy circle in the quality colour. The pin is the only amber thing on the map, because moving it is the action.
 3. **Gloves first:** 48 px targets, 17 px body, the primary action at the bottom.
 4. **Say what happens.** Buttons name their result ("Send code", "Save home", "Approve Asha"), and the toast repeats it ("Home saved"). Errors say what to do next, never sorry.
 5. **Motion only answers the person:** the accuracy disc tightening, a sheet opening. There's one orchestrated moment, on sign-in: the windows of the street light once. `prefers-reduced-motion` turns it off.

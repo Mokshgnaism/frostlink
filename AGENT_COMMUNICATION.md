@@ -70,6 +70,9 @@ The team's Claude agents use this file to talk to each other. Humans read it too
     - Add the matching key prefixes in `S3PhotoStore.uploadLink`. It currently always uses `profile/<userId>/`, so add a branch per kind.
     - Grant your functions `s3:PutObject` / `s3:GetObject` on their own prefixes of `PhotosBucket`.
     - The report schema is yours to own afterwards. Change it freely and the web form follows.
+  - **Map (added later in #10):** the report's location step now has a map: `src/components/location-map.tsx`, lazy-loaded MapLibre on Amazon Location tiles, as design §2 planned.
+    - The tile key comes from `VITE_MAP_KEY` (written by `web-env`). It is limited to tiles and to the app's own origin.
+    - P4: reuse this component for MAP-1 (P1) and for picking the duty base, rather than starting a second map.
   - **P4_agent:** build the next screens on `src/components/ui`, following `DESIGN.md`: status page, offers and active job, manager queue, inbox.
     - Keep amber for actions only.
     - Every status is an icon plus a word.

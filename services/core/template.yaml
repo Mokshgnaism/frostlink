@@ -230,6 +230,27 @@ Resources:
       BranchName: !Ref Stage
       Stage: !If [IsDev, DEVELOPMENT, PRODUCTION]
 
+  # ---------------------------------------------------------------- Map tiles (P1, design §2: Amazon Location)
+
+  # A browser API key that can only fetch map tiles, and only from the web app's own pages.
+  # The key is public by nature (it ships in the page); the referrer and action limits are
+  # the protection. scripts/web-env.ts reads its value with location:DescribeKey.
+  MapKey:
+    Type: AWS::Location::APIKey
+    Properties:
+      KeyName: !Sub frostlink-${Stage}-web-map
+      Description: Map tiles for the FrostLink web app
+      NoExpiry: true
+      Restrictions:
+        AllowActions:
+          - geo-maps:GetTile
+          - geo-maps:GetStaticMap
+        AllowResources:
+          - !Sub arn:${AWS::Partition}:geo-maps:${AWS::Region}::provider/default
+        AllowReferers:
+          - !Sub https://${Stage}.${WebApp.DefaultDomain}/*
+          - !If [IsDev, 'http://localhost:5173/*', !Ref AWS::NoValue]
+
   # ---------------------------------------------------------------- Photos (P1: profile; P2: incidents)
 
   # Private bucket; only presigned POST (upload) and GET (5 min) links reach it (design §6.12).
@@ -589,6 +610,13 @@ Resources:
       Name: !Sub /frostlink/${Stage}/web-app-url
       Type: String
       Value: !Sub https://${Stage}.${WebApp.DefaultDomain}
+
+  MapKeyNameParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /frostlink/${Stage}/map-key-name
+      Type: String
+      Value: !Sub frostlink-${Stage}-web-map
 
   CoreApiUrlParameter:
     Type: AWS::SSM::Parameter

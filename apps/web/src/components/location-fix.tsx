@@ -1,6 +1,6 @@
 // The location fix instrument (DESIGN.md: the one bold element). The person's position is the
 // centre; the disc is how far off it could be, on a log scale, tightening as the GPS settles.
-// It shows accuracy, not a map, so nothing about the surroundings is revealed.
+// The map below it (location-map.tsx) shows the same fix in place and takes a pin.
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { fixQuality, type FixState, type LocationFix } from '../lib/use-location-fix.ts';
@@ -37,12 +37,15 @@ export function LocationFixDial({
   fix,
   readings,
   decimals = 5,
+  compact = false,
 }: {
   state: FixState;
   fix: LocationFix | null;
   readings: number;
   /** How precisely to print the coordinates: 3 for a saved home (about 100 m). */
   decimals?: number;
+  /** Smaller, when a map below shows the same fix. */
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
   const quality = fix ? fixQuality(fix.accuracyM) : null;
@@ -61,7 +64,7 @@ export function LocationFixDial({
     <div className="flex flex-col items-center">
       <svg
         viewBox="-140 -140 280 280"
-        className="w-full max-w-[18rem]"
+        className={`w-full ${compact ? 'max-w-[10rem]' : 'max-w-[18rem]'}`}
         role="img"
         aria-label={label}
       >

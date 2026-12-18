@@ -57,6 +57,7 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 | `PUT /me { home }` (alerts near home) | P1 | ✅ deployed, live-checked | #8 |
 | `POST /photo-links` (kind `PROFILE` only) | P1 for P2 | ✅ deployed, live-checked (link, upload, size limit) | #10 |
 | Web app (`apps/web`): sign-in, home, report form, profile and home alerts, application, volunteer approvals, managers | P1 for P4 | ✅ deployed to Amplify; screens checked at 390 px against dev | #10 |
+| Report location map (REP-3 pin): Amazon Location tiles + MapLibre, accuracy circle, drag or tap to place the pin; loaded only on that step | P1 for P4 | ✅ deployed; API key `frostlink-dev-web-map` can only fetch tiles, only from the app's origin and localhost:5173 (other sites get 403) | #10 |
 | `/reports*`, `/incidents/*`, photo kinds for incidents, `/manager/queue`, `/manager/incidents/*`, notify stack | P2, P3 | ⏳ | |
 
 ## 4. Deployed (dev, `ap-south-1`, account `926095813520`)
@@ -87,6 +88,7 @@ Newest first. Add every problem that cost more than ten minutes, so nobody hits 
 
 | When | Problem | Fix or workaround |
 | --- | --- | --- |
+| 18 Dec | **MapLibre's worker failed to load under Vite** (it looks for the worker next to its own file, which Vite's bundling moves) | `setWorkerUrl` with the worker imported as `?url`; Vite copies it into the build |
 | 18 Dec | **Location fix stopped at about ±150 m** while Google Maps was much closer. A web page can't use the phone's warm GPS like Google Maps does: the first readings are Wi-Fi/cell (±100–200 m) and a cold GPS fix can take 30–60 s, but the screen stopped watching after 20 s (found by the user) | Watch for up to 60 s and stop early at ±15 m; the person can still use the fix or add a landmark at any time |
 | 18 Dec | **Sign-in codes are 8 digits, not 6.** Cognito's native passwordless `EMAIL_OTP` sends 8-digit codes and the length can't be changed; the screen assumed 6 (found by the user) | Code input is now 8 boxes; text and design doc say 8 |
 | 18 Dec | A route that doesn't exist yet (`POST /reports`) answers without CORS headers, so the browser reports a CORS error and the app can't tell it from a dropped network | The app has `VITE_REPORTS_LIVE` (off): until intake is deployed the review step says reports can't be sent yet and keeps the draft |

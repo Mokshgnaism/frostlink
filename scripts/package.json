@@ -15,6 +15,7 @@
     "@aws-sdk/client-amplify": "3.1193.0",
     "@aws-sdk/client-cognito-identity-provider": "3.1193.0",
     "@aws-sdk/client-dynamodb": "3.1193.0",
+    "@aws-sdk/client-location": "3.1193.0",
     "@aws-sdk/client-ssm": "3.1193.0",
     "@aws-sdk/lib-dynamodb": "3.1193.0",
     "@frostlink/backend": "workspace:*",

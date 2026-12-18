@@ -9,11 +9,12 @@ import {
   ROUGH_FIX_M,
   YES_NO_UNSURE,
   needsEmergencyCall,
+  type LatLng,
   type ReportLocation,
   type ReportType,
   type YesNoUnsure,
 } from '@frostlink/shared';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { LocationFixDial, formatAccuracy } from '../../components/location-fix.tsx';
@@ -26,7 +27,11 @@ import { useToast } from '../../components/ui/toast.tsx';
 import { config } from '../../config.ts';
 import { ApiError, api, errorKey } from '../../lib/api.ts';
 import { clearDraft, loadDraft, saveDraft } from '../../lib/drafts.ts';
+import { useAreas } from '../../lib/queries.ts';
 import { fixQuality, useLocationFix } from '../../lib/use-location-fix.ts';
+
+// MapLibre is large: load it only when the location step shows the map.
+const LocationMap = lazy(() => import('../../components/location-map.tsx'));
 
 // ------------------------------------------------------------------ draft shape
 
@@ -215,6 +220,7 @@ export function ReportPage() {
   const toast = useToast();
   const [params] = useSearchParams();
   const gps = useLocationFix();
+  const areas = useAreas();
 
   const [loaded, setLoaded] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => crypto.randomUUID());
@@ -583,6 +589,16 @@ export function ReportPage() {
   if (step === 'location') {
     const fix = gps.fix;
     const rough = !values.location.point || (values.location.accuracyM ?? 0) > ROUGH_FIX_M;
+    const pinned = values.location.source === 'PIN' && values.location.point !== undefined;
+    const showMap =
+      config.mapKey !== '' && (values.location.point !== undefined || gps.state !== 'IDLE');
+    const placePin = (point: LatLng) => {
+      gps.stop();
+      setValues((current) => ({
+        ...current,
+        location: { point, source: 'PIN', landmark: current.location.landmark },
+      }));
+    };
     const dock =
       gps.state === 'IDLE' && !values.location.point ? (
         <Button variant="lit" wide onClick={gps.start}>
@@ -601,19 +617,43 @@ export function ReportPage() {
     return (
       <Screen back={back} title={titles.location} dock={dock}>
         {progress}
-        <LocationFixDial
-          state={gps.state}
-          fix={
-            fix ??
-            (values.location.point && values.location.accuracyM !== undefined
-              ? { point: values.location.point, accuracyM: values.location.accuracyM }
-              : null)
-          }
-          readings={gps.readings}
-        />
+        {pinned ? (
+          <div className="mb-4">
+            <p className="sign flex items-center gap-2 text-xl text-frost">
+              <CheckIcon size={22} />
+              {t('location.pinPlaced')}
+            </p>
+            <p className="mt-1 text-haze">{t('location.pinPlacedHint')}</p>
+          </div>
+        ) : (
+          <LocationFixDial
+            state={gps.state}
+            fix={
+              fix ??
+              (values.location.point && values.location.accuracyM !== undefined
+                ? { point: values.location.point, accuracyM: values.location.accuracyM }
+                : null)
+            }
+            readings={gps.readings}
+            compact={showMap}
+          />
+        )}
+
+        {showMap ? (
+          <div className="mt-4">
+            <Suspense fallback={<div className="h-64 rounded-group bg-fog" />}>
+              <LocationMap
+                point={values.location.point ?? null}
+                accuracyM={pinned ? undefined : values.location.accuracyM}
+                fallbackCentre={areas.data?.items[0]?.centre ?? null}
+                onPin={placePin}
+              />
+            </Suspense>
+          </div>
+        ) : null}
 
         <div className="mt-4 flex flex-wrap justify-center gap-x-6">
-          {gps.state === 'FIXED' || (gps.state === 'IDLE' && values.location.point) ? (
+          {pinned || gps.state === 'FIXED' || (gps.state === 'IDLE' && values.location.point) ? (
             <TextButton onClick={gps.start}>{t('location.tryAgain')}</TextButton>
           ) : null}
           {gps.state !== 'DENIED' && values.location.source !== 'NONE' ? (
@@ -718,7 +758,9 @@ export function ReportPage() {
             goTo('location');
           }}
         >
-          {point && accuracy !== undefined ? (
+          {point && accuracy === undefined ? (
+            <p className="font-semibold">{t('location.pinPlaced')}</p>
+          ) : point && accuracy !== undefined ? (
             <p className="flex items-center gap-2 font-semibold">
               <span className="sign">{formatAccuracy(t, accuracy)}</span>
               <span className="text-haze">{t(`location.quality.${fixQuality(accuracy)}`)}</span>

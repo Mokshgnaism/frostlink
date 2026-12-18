@@ -27,7 +27,7 @@ It builds with the stage's IDs, zips `dist/` and uploads it to the stage's Ampli
 | --- | --- | --- | --- |
 | `/sign-in` | Email → 8-digit code, 60 s resend | OTP-1…5 | Cognito ✅ |
 | `/` | Three report plates; home alerts, volunteering; managing | REP-1, HOM-1 | `GET /me` ✅ |
-| `/report` | Category → details → location (accuracy dial) → check and send; draft in IndexedDB | REP-1…6, QUA-1, QUA-2 | `POST /reports` ⏳ P3. Sending is off until `VITE_REPORTS_LIVE=true` |
+| `/report` | Category → details → location (accuracy dial + map with a draggable pin) → check and send; draft in IndexedDB | REP-1…6, QUA-1, QUA-2 | `POST /reports` ⏳ P3. Sending is off until `VITE_REPORTS_LIVE=true` |
 | `/me` | Name, alerts near home, duty, travel and offers | HOM-1, HOM-5, VOL-1, VOL-2 | `PUT /me` ✅ |
 | `/volunteer/apply` | Application with photo, rules, 18+ | TRU-1 | `POST /photo-links`, `POST /volunteer-applications` ✅ |
 | `/manage/volunteers`, `/manage/volunteers/:id` | List by status; approve, make Trusted, reject, suspend | TRU-2, TRU-3, MAN-3 | ✅ |

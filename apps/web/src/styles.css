@@ -159,3 +159,17 @@
     opacity: 0;
   }
 }
+
+/* Map attribution (required by AWS/HERE): kept, but in the night palette, not a white pill. */
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact {
+  background-color: color-mix(in oklab, var(--color-night) 85%, transparent);
+  color: var(--color-haze);
+}
+.maplibregl-map .maplibregl-ctrl-attrib a {
+  color: var(--color-haze);
+}
+.maplibregl-map .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button {
+  background-color: transparent;
+  filter: invert(1);
+}
