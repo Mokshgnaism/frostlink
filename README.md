@@ -17,6 +17,18 @@ Design stage. Code will follow the layout in the design document (§10).
 | [Coding guidelines](CODING_GUIDELINES.md) | SOLID, reuse, folder layout, naming (camelCase / PascalCase / UPPER_SNAKE_CASE / kebab-case), testing, Git workflow |
 | [CLAUDE.md](CLAUDE.md) | Rules and context for Claude Code when working in this repo |
 
+## Team
+
+| GitHub | Role |
+| --- | --- |
+| [@Mokshgnaism](https://github.com/Mokshgnaism) | Maintainer |
+| [@GouravSarraf](https://github.com/GouravSarraf) | Contributor |
+| [@MAHIREDDY87](https://github.com/MAHIREDDY87) | Contributor |
+
+Roles P1–P4 are assigned in the [design document, §11.1](FrostLink%20design%20document.md).
+
+> *परोपकारार्थमिदं शरीरम्* (Paropakārārtham idaṃ śarīram): "This body is for the good of others."
+
 ## Tech stack (summary)
 
 - **Frontend:** React 19 + TypeScript (Vite), Tailwind CSS, TanStack Query, installable PWA, hosted on AWS Amplify Hosting
