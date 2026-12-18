@@ -1,9 +1,9 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >
-  FrostLink core stack: sign-in (Cognito email codes through SES) and the Users table.
-  Owner of this file: P1. Other sections add their resources in clearly marked blocks
-  after agreeing with P1 (CLAUDE.md, team ownership).
+  FrostLink core stack: sign-in (Cognito email codes through SES), the Users table and the
+  P1 API. Owner of this file: P1. Other sections add their resources in clearly marked blocks
+  and log the change in AGENT_COMMUNICATION.md (CLAUDE.md, rule 3).
 
 Parameters:
   Stage:
@@ -194,7 +194,27 @@ Resources:
         ThrottlingBurstLimit: 50
         ThrottlingRateLimit: 20
 
-  # P1: profile, volunteer applications, approvals, admin. Reads/writes only the Users table.
+  # P1 endpoints: profile, volunteer applications, approvals, admin, areas (docs/api/p1-platform-auth.md).
+  # They touch only the Users table, through one shared policy. Every function may create the
+  # caller's profile on their first request (withApi), so all of them need PutItem.
+  UsersAccessPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: P1 API functions - read and write the Users table and its indexes
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action:
+              - dynamodb:GetItem
+              - dynamodb:PutItem
+              - dynamodb:UpdateItem
+              - dynamodb:Query
+              - dynamodb:BatchGetItem
+            Resource:
+              - !GetAtt UsersTable.Arn
+              - !Sub '${UsersTable.Arn}/index/*'
+
   MeFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -206,17 +226,174 @@ Resources:
         Variables:
           USERS_TABLE: !Ref UsersTable
       Policies:
-        - Statement:
-            - Effect: Allow
-              Action: [dynamodb:GetItem, dynamodb:PutItem]
-              Resource: !GetAtt UsersTable.Arn
+        - !Ref UsersAccessPolicy
       Events:
-        GetMe:
+        MeRoute:
           Type: HttpApi
           Properties:
             ApiId: !Ref HttpApi
             Method: GET
             Path: /me
+
+  UpdateMeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-update-me
+      Handler: index.handler
+      CodeUri: dist/update-me/
+      Description: PUT /me (VOL-1, VOL-2)
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+      Policies:
+        - !Ref UsersAccessPolicy
+      Events:
+        UpdateMeRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: PUT
+            Path: /me
+
+  VolunteerApplicationsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-volunteer-applications
+      Handler: index.handler
+      CodeUri: dist/volunteer-applications/
+      Description: POST /volunteer-applications (TRU-1)
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+      Policies:
+        - !Ref UsersAccessPolicy
+      Events:
+        VolunteerApplicationsRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /volunteer-applications
+
+  ManagerVolunteersFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-manager-volunteers
+      Handler: index.handler
+      CodeUri: dist/manager-volunteers/
+      Description: GET /manager/volunteers
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+      Policies:
+        - !Ref UsersAccessPolicy
+      Events:
+        ManagerVolunteersRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: GET
+            Path: /manager/volunteers
+
+  ManagerVolunteerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-manager-volunteer
+      Handler: index.handler
+      CodeUri: dist/manager-volunteer/
+      Description: GET /manager/volunteers/{userId}
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+      Policies:
+        - !Ref UsersAccessPolicy
+      Events:
+        ManagerVolunteerRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: GET
+            Path: /manager/volunteers/{userId}
+
+  ManagerVolunteerDecisionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-manager-volunteer-decision
+      Handler: index.handler
+      CodeUri: dist/manager-volunteer-decision/
+      Description: POST /manager/volunteers/{userId}/decision (TRU-2, TRU-3)
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+      Policies:
+        - !Ref UsersAccessPolicy
+      Events:
+        ManagerVolunteerDecisionRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /manager/volunteers/{userId}/decision
+
+  AdminManagersFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-admin-managers
+      Handler: index.handler
+      CodeUri: dist/admin-managers/
+      Description: GET /admin/managers
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+      Policies:
+        - !Ref UsersAccessPolicy
+      Events:
+        AdminManagersRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: GET
+            Path: /admin/managers
+
+  AdminManagerChangeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-admin-manager-change
+      Handler: index.handler
+      CodeUri: dist/admin-manager-change/
+      Description: POST /admin/managers (MAN-4)
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+      Policies:
+        - !Ref UsersAccessPolicy
+      Events:
+        AdminManagerChangeRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /admin/managers
+
+  AreasFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-areas
+      Handler: index.handler
+      CodeUri: dist/areas/
+      Description: GET /areas
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+      Policies:
+        - !Ref UsersAccessPolicy
+      Events:
+        AreasRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: GET
+            Path: /areas
 
   # ---------------------------------------------------------------- Shared config (P1)
 
@@ -234,6 +411,14 @@ Resources:
       Name: !Sub /frostlink/${Stage}/web-client-id
       Type: String
       Value: !Ref WebClient
+
+  TestClientIdParameter:
+    Type: AWS::SSM::Parameter
+    Condition: IsDev
+    Properties:
+      Name: !Sub /frostlink/${Stage}/test-client-id
+      Type: String
+      Value: !Ref TestClient
 
   CoreApiUrlParameter:
     Type: AWS::SSM::Parameter

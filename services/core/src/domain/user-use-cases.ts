@@ -1,0 +1,169 @@
+// P1 use cases: load → apply a pure rule → save in one transaction → build the response.
+// Handlers call exactly one of these (CLAUDE.md "How to work"). Owner: P1.
+import type { AreaStore, UserDirectory, UserRecord, UserStore } from '@frostlink/backend';
+import {
+  DomainError,
+  type AreaList,
+  type ListVolunteersQuery,
+  type ManagerChangeRequest,
+  type ManagerList,
+  type ManagerSummary,
+  type Me,
+  type UpdateMeRequest,
+  type UserId,
+  type VolunteerApplicationRequest,
+  type VolunteerDecisionRequest,
+  type VolunteerDetail,
+  type VolunteerList,
+} from '@frostlink/shared';
+import { managesArea, requireAreas, toArea } from './areas.ts';
+import {
+  appointManager,
+  areasShortOfManagers,
+  removeManager,
+  toManagerSummary,
+} from './managers.ts';
+import { toMe, updateMe } from './me.ts';
+import {
+  applyAsVolunteer,
+  assertCanManageVolunteer,
+  decideOnVolunteer,
+  toVolunteerDetail,
+  toVolunteerSummary,
+} from './volunteers.ts';
+
+export interface UserPorts {
+  users: UserStore & UserDirectory;
+  areas: AreaStore;
+}
+
+async function requireUser(ports: UserPorts, userId: UserId, code: 'NOT_FOUND' | 'USER_NOT_FOUND') {
+  const user = await ports.users.get(userId);
+  if (!user) throw new DomainError(code, 'No such user');
+  return user;
+}
+
+export async function updateMyProfile(
+  ports: UserPorts,
+  user: UserRecord,
+  request: UpdateMeRequest,
+  now: Date,
+): Promise<Me> {
+  const areas = request.duty?.onDuty ? await ports.areas.list() : [];
+  const next = updateMe(user, request, areas, now);
+  const saved = await ports.users.save({ previous: user, next });
+  return toMe(saved, now);
+}
+
+export async function submitVolunteerApplication(
+  ports: UserPorts,
+  user: UserRecord,
+  request: VolunteerApplicationRequest,
+  now: Date,
+): Promise<Me> {
+  await requireAreas(ports.areas, [request.areaId], 'body.areaId');
+  const saved = await ports.users.save(applyAsVolunteer(user, request, now));
+  return toMe(saved, now);
+}
+
+export async function listVolunteers(
+  ports: UserPorts,
+  actor: UserRecord,
+  query: ListVolunteersQuery,
+  now: Date,
+): Promise<VolunteerList> {
+  let areaId = query.areaId;
+  if (areaId === undefined) {
+    if (actor.role === 'MANAGER' && actor.managerOf.length === 1) areaId = actor.managerOf[0];
+    else throw new DomainError('VALIDATION_FAILED', 'Choose an area', { field: 'query.areaId' });
+  }
+  if (areaId === undefined || !managesArea(actor, areaId)) {
+    throw new DomainError('NOT_AREA_MANAGER', "You don't manage this area");
+  }
+  const page = await ports.users.listVolunteers(areaId, query.status, query.limit, query.cursor);
+  return {
+    items: page.items.map((volunteer) => toVolunteerSummary(volunteer, now)),
+    nextCursor: page.nextCursor,
+  };
+}
+
+export async function getVolunteer(
+  ports: UserPorts,
+  actor: UserRecord,
+  userId: UserId,
+  now: Date,
+): Promise<VolunteerDetail> {
+  const target = await requireUser(ports, userId, 'NOT_FOUND');
+  assertCanManageVolunteer(actor, target);
+  return toVolunteerDetail(target, await ports.users.history(userId), now);
+}
+
+export async function decideVolunteer(
+  ports: UserPorts,
+  actor: UserRecord,
+  userId: UserId,
+  request: VolunteerDecisionRequest,
+  now: Date,
+): Promise<VolunteerDetail> {
+  // Checked before loading, so deciding about yourself fails the same way every time (TRU-2).
+  if (actor.userId === userId) {
+    throw new DomainError('CANNOT_DECIDE_OWN_APPLICATION', 'You cannot decide about yourself');
+  }
+  const target = await requireUser(ports, userId, 'NOT_FOUND');
+  const saved = await ports.users.save(decideOnVolunteer(actor, target, request, now));
+  return toVolunteerDetail(saved, await ports.users.history(userId), now);
+}
+
+export async function listManagers(ports: UserPorts): Promise<ManagerList> {
+  const areas = await ports.areas.list();
+  const ids = areas.flatMap((area) => Object.keys(area.managers));
+  const managers = await ports.users.getMany(ids);
+  return {
+    items: managers
+      .filter((user) => user.role === 'MANAGER')
+      .map(toManagerSummary)
+      .sort((a, b) => a.email.localeCompare(b.email)),
+  };
+}
+
+export interface ManagerChangeResult {
+  manager: ManagerSummary | null;
+  /** Areas left with fewer than two managers; sent as X-Warning. */
+  shortAreas: string[];
+}
+
+export async function changeManager(
+  ports: UserPorts,
+  admin: UserRecord,
+  request: ManagerChangeRequest,
+  now: Date,
+): Promise<ManagerChangeResult> {
+  if (request.action === 'APPOINT') {
+    const areas = await requireAreas(ports.areas, request.areaIds, 'body.areaIds');
+    const userId = await ports.users.findIdByEmail(request.email);
+    if (!userId) {
+      throw new DomainError('USER_NOT_FOUND', 'This person must sign in once first', {
+        field: 'body.email',
+      });
+    }
+    const change = appointManager(
+      admin,
+      await requireUser(ports, userId, 'USER_NOT_FOUND'),
+      request,
+      now,
+    );
+    const saved = await ports.users.save(change);
+    return { manager: toManagerSummary(saved), shortAreas: areasShortOfManagers(areas, change) };
+  }
+
+  const target = await requireUser(ports, request.userId, 'USER_NOT_FOUND');
+  const change = removeManager(admin, target, request, now);
+  const areas = await ports.areas.list();
+  await ports.users.save(change);
+  return { manager: null, shortAreas: areasShortOfManagers(areas, change) };
+}
+
+export async function listAreas(ports: UserPorts): Promise<AreaList> {
+  const areas = await ports.areas.list();
+  return { items: areas.map(toArea).sort((a, b) => a.name.localeCompare(b.name)) };
+}

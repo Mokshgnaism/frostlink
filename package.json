@@ -15,7 +15,8 @@
     "format:check": "prettier --check .",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm format:check",
     "sam:build": "pnpm --filter @frostlink/core sam:build",
-    "sam:deploy:dev": "pnpm --filter @frostlink/core sam:deploy:dev"
+    "sam:deploy:dev": "pnpm --filter @frostlink/core sam:deploy:dev",
+    "seed": "pnpm --filter @frostlink/scripts seed"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -272,7 +272,7 @@ Tables are split by **who may read them**, not only by entity. Two tables hold p
 
 | Table | Keys | Items | Notes |
 | --- | --- | --- | --- |
-| **Users** | `pk=USER#id`, `sk=PROFILE` \| `APPROVAL#<iso>`; also `pk=AREA#id`, `sk=CONFIG` | profile, role, level, suspended, approvedAreas, jobTypes, approvalExpiresAt, onDutyUntil, dutyBase (lat/lng), travelKm, offersNow, activeIncidentId. Area items: name, centre, radius, managerIds | GSI `byAreaDuty`: `pk=dutyArea`, `sk=onDutyUntil` (sparse: only volunteers on duty) |
+| **Users** | `pk=USER#id`, `sk=PROFILE` \| `APPLICATION#<iso>` \| `APPROVAL#<iso>` \| `DECISION#<iso>` \| `ROLE#<iso>`; also `pk=AREAS`, `sk=AREA#id` | profile, role, level, suspended, approvedAreas, jobTypes, approvalExpiresAt, onDutyUntil, dutyBase (lat/lng), travelKm, offersNow, activeIncidentId. Area items: name, centre, radius, `managers` map (userId → group) | GSI `byAreaDuty`: `pk=dutyArea`, `sk=onDutyUntil` (sparse: only volunteers on duty) |
 | **Incidents** | `pk=INC#id`, `sk=META` \| `REPORT#<ulid>` \| `PLACE#<userId>` \| `OFFER#<userId>` \| `SCENE#<ulid>` \| `VERIF#<ulid>` | the aggregate; META holds type, category, sensitive, roundedLocation, cell, needBy, state, label, placesTotal, placesTaken, leadId, version, parentId, embedding | Also `pk=CELL#<geohash6>`, `sk=INC#id` index items (see §6.2). GSI `byArea`: `pk=area`, `sk=state#updatedAt` for lists (`STA-2`). GSI `managerQueue`: `pk=area`, `sk=queueKey` (sparse, §6.9) |
 | **Events** | `pk=INC#id` \| `USER#id`, `sk=<ulid>` | id, actor, from, to, reason, `notify[]` | Written in the same transaction as every change. Is the timeline (`STA-1`) and the outbox (stream on) |
 | **Intake** | `pk=reportId` | pending report, status `RECEIVED`/`ASK`/`DONE`, result | Stream on → Pipe → FIFO. TTL 1 day |
@@ -449,7 +449,7 @@ notifier: for each recipient → Put Inbox (attribute_not_exists) → if new, Po
           GoneException → delete connection; no retry (NOT-4)
 ```
 
-- **Core decides who; notifier decides how.** Core fills `notify[] = [{userId, template, params}]` and reads area managers from the `AREA#` item. `params` may hold only category, rough distance and state. The shared Zod schema enforces this **when the Event is written**, and the notifier checks it again before sending (`NOT-7`).
+- **Core decides who; notifier decides how.** Core fills `notify[] = [{userId, template, params}]` and reads area managers from the area item (`pk=AREAS`, `sk=AREA#id`, `managers` map). `params` may hold only category, rough distance and state. The shared Zod schema enforces this **when the Event is written**, and the notifier checks it again before sending (`NOT-7`).
 - **Opening the socket:** browsers cannot send headers on a WebSocket, so the app calls `POST /live/ticket` (JWT) to get a 60-second single-use ticket and connects with `?ticket=`. `$connect` deletes the ticket conditionally. No JWT in URLs or logs.
 - **Client:** heartbeat every 5 min; reconnect with 1, 2, 4 … 60 s backoff; on (re)connect call `GET /inbox?after=<lastUlid>` once (`NOT-3`, `NOT-6`).
 - **On duty mode:** Screen Wake Lock API + a sound per offer; auto-off after 4 h.

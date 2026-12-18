@@ -1,0 +1,188 @@
+// Live check of every P1 endpoint against a deployed stage. Run scripts/seed.ts first: this
+// script changes the seeded reporter and volunteer1, and the seed resets them. Owner: P1.
+//
+//   corepack pnpm --filter @frostlink/scripts smoke:p1 -- --stage dev
+import { parseArgs } from 'node:util';
+import type { Me, VolunteerDetail, VolunteerList } from '@frostlink/shared';
+import { testClients, type ApiResponse } from './lib/api-client.ts';
+import { PILOT_AREA } from './lib/test-accounts.ts';
+
+const { values } = parseArgs({ options: { stage: { type: 'string', default: 'dev' } } });
+const stage = values.stage;
+
+let failures = 0;
+function check(name: string, response: ApiResponse, status: number, extra = true): void {
+  const passed = response.status === status && extra;
+  if (!passed) failures += 1;
+  const detail = passed ? '' : `  got ${String(response.status)} ${JSON.stringify(response.body)}`;
+  process.stdout.write(`${passed ? 'PASS' : 'FAIL'}  ${name}${detail}\n`);
+}
+
+const { clients } = await testClients(stage, [
+  'admin',
+  'manager1',
+  'manager2',
+  'volunteer1',
+  'applicant',
+  'reporter',
+]);
+const { admin, manager1, volunteer1, applicant, reporter } = clients;
+if (!admin || !manager1 || !volunteer1 || !applicant || !reporter)
+  throw new Error('sign-in failed');
+
+const areas = await reporter.get<{ items: { areaId: string }[] }>('/areas');
+check(
+  'GET /areas lists the pilot area',
+  areas,
+  200,
+  areas.body.items.some((a) => a.areaId === PILOT_AREA.areaId),
+);
+
+const me = await reporter.get<Me>('/me');
+check('GET /me for the reporter', me, 200, me.body.role === 'MEMBER');
+const reporterId = me.body.userId;
+const managerMe = await manager1.get<Me>('/me');
+const volunteer1Me = await volunteer1.get<Me>('/me');
+
+const application = {
+  fullName: 'Priya Test',
+  displayName: 'Priya',
+  photoKey: 'profile/test-priya.jpg',
+  organisation: 'Test college',
+  areaId: PILOT_AREA.areaId,
+  helpOffered: ['BLANKETS', 'FOOD'],
+  ageConfirmed18Plus: true,
+  safetyRulesAccepted: true,
+  safetyRulesVersion: '2026-12-18',
+};
+check(
+  'ALREADY_APPLIED for a second application',
+  await applicant.post('/volunteer-applications', { ...application, displayName: 'Nikhil' }),
+  409,
+);
+const applied = await reporter.post<Me>('/volunteer-applications', application);
+check(
+  'TRU-1: applying makes the reporter an APPLICANT',
+  applied,
+  201,
+  applied.body.volunteer?.status === 'APPLICANT',
+);
+
+const centre = { lat: PILOT_AREA.centre.lat, lng: PILOT_AREA.centre.lng };
+check(
+  'TRU-1: an applicant cannot go on duty',
+  await reporter.put('/me', { duty: { onDuty: true, base: centre } }),
+  403,
+);
+
+const list = await manager1.get<VolunteerList>('/manager/volunteers?status=APPLICANT');
+check(
+  'GET /manager/volunteers shows the new applicant',
+  list,
+  200,
+  list.body.items.some((item) => item.userId === reporterId),
+);
+check(
+  'GET /manager/volunteers/{userId}',
+  await manager1.get(`/manager/volunteers/${reporterId}`),
+  200,
+);
+
+const approve = {
+  action: 'APPROVE',
+  meetingMode: 'VIDEO_CALL',
+  idTypeChecked: 'COLLEGE_ID',
+  reference: { name: 'Test Reference', relation: 'Faculty advisor' },
+  areaIds: [PILOT_AREA.areaId],
+  jobTypes: ['BLANKETS'],
+  reason: 'Smoke test approval',
+};
+check(
+  'TRU-2: a manager cannot approve themselves',
+  await manager1.post(`/manager/volunteers/${managerMe.body.userId}/decision`, approve),
+  403,
+);
+const noReference = await manager1.post(`/manager/volunteers/${reporterId}/decision`, {
+  ...approve,
+  reference: undefined,
+});
+check(
+  'TRU-3: APPROVE without a reference is refused, naming the field',
+  noReference,
+  400,
+  (noReference.body as { field?: string }).field === 'body.reference',
+);
+const approved = await manager1.post<Partial<VolunteerDetail>>(
+  `/manager/volunteers/${reporterId}/decision`,
+  approve,
+);
+check('TRU-3: APPROVE records the approval', approved, 200, approved.body.approvals?.length === 1);
+
+const onDuty = await reporter.put<Me>('/me', { duty: { onDuty: true, base: centre } });
+check(
+  'VOL-2: an approved volunteer goes on duty',
+  onDuty,
+  200,
+  onDuty.body.volunteer?.duty.onDuty === true,
+);
+check(
+  'VOL-1: offersNow outside the approved job types is refused',
+  await reporter.put('/me', { preferences: { offersNow: ['TRANSPORT'] } }),
+  403,
+);
+
+check(
+  'SUSPEND',
+  await manager1.post(`/manager/volunteers/${reporterId}/decision`, {
+    action: 'SUSPEND',
+    reason: 'Smoke test',
+  }),
+  200,
+);
+check(
+  'TRU-4: a suspended volunteer is refused on the next request',
+  await reporter.put('/me', { duty: { onDuty: true, base: centre } }),
+  403,
+);
+
+const managers = await admin.get<{ items: unknown[] }>('/admin/managers');
+check(
+  'GET /admin/managers lists the seeded managers',
+  managers,
+  200,
+  managers.body.items.length >= 2,
+);
+check('a manager cannot use admin endpoints', await manager1.get('/admin/managers'), 403);
+
+const volunteer1Email = volunteer1Me.body.email;
+check(
+  'MAN-4: appoint a manager',
+  await admin.post('/admin/managers', {
+    action: 'APPOINT',
+    email: volunteer1Email,
+    group: 'Smoke test group',
+    areaIds: [PILOT_AREA.areaId],
+    reason: 'Smoke test',
+  }),
+  200,
+);
+check('the new manager can list volunteers', await volunteer1.get('/manager/volunteers'), 200);
+check(
+  'MAN-4: remove the manager',
+  await admin.post('/admin/managers', {
+    action: 'REMOVE',
+    userId: volunteer1Me.body.userId,
+    reason: 'Smoke test',
+  }),
+  204,
+);
+check(
+  'MAN-4: the removed manager is refused on the next request',
+  await volunteer1.get('/manager/volunteers'),
+  403,
+);
+
+process.stdout.write(
+  failures === 0 ? 'All P1 checks passed\n' : `${String(failures)} check(s) failed\n`,
+);
+process.exitCode = failures === 0 ? 0 : 1;

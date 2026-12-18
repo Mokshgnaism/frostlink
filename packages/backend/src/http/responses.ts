@@ -28,8 +28,8 @@ function json(
 }
 
 /** 200 with the resource as the body. */
-export function ok(body: unknown): HttpResponse {
-  return json(200, body);
+export function ok(body: unknown, headers: Record<string, string> = {}): HttpResponse {
+  return json(200, body, headers);
 }
 
 /** 201 with the new resource and a Location header pointing to it. */
@@ -43,8 +43,8 @@ export function accepted(body: unknown): HttpResponse {
 }
 
 /** 204 with no body. */
-export function noContent(): HttpResponse {
-  return { statusCode: 204, headers: {} };
+export function noContent(headers: Record<string, string> = {}): HttpResponse {
+  return { statusCode: 204, headers };
 }
 
 /** An error response in the shared ApiError shape. */

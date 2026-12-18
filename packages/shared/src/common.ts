@@ -5,8 +5,11 @@ import { z } from 'zod';
 export const UlidSchema = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/, 'Expected a ULID');
 export type Ulid = z.infer<typeof UlidSchema>;
 
-/** A user ID is the Cognito `sub` (a UUID). */
-export const UserIdSchema = z.uuid();
+/**
+ * A user ID is the Cognito `sub`: UUID-shaped, but Cognito's subs do not set RFC 4122 version and
+ * variant bits (e.g. `b1839daa-9071-7084-f272-a35caef94a02`), so z.uuid() would refuse them.
+ */
+export const UserIdSchema = z.guid();
 export type UserId = z.infer<typeof UserIdSchema>;
 
 /** UTC timestamp ending in "Z" (QUA-5). */
@@ -36,6 +39,15 @@ export interface PersonRef {
   userId: UserId;
   displayName: string;
 }
+
+/** ?limit= (default 20, max 100) and ?cursor= (opaque) on every list (docs/api/README.md §3). */
+export const PageQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+    cursor: z.string().min(1).max(2000).optional(),
+  })
+  .strict();
+export type PageQuery = z.infer<typeof PageQuerySchema>;
 
 /** A page of results (docs/api/README.md §3). */
 export interface Page<T> {

@@ -13,8 +13,10 @@ Requirements covered: `OTP-1…5`, `TRU-1`, `TRU-2`, `TRU-3`, `TRU-9`, `VOL-1`, 
 | Cognito user pool, app clients, pre-sign-up trigger, SES | `services/core/template.yaml` |
 | `withApi` middleware (JWT → fresh user read, roles, Zod parsing, idempotency, error mapping) | `packages/backend/src/middleware/` |
 | `Users` table schema and its GSIs | `services/core/template.yaml` |
-| Endpoints in §3 | `services/core/src/handlers/{me,volunteer-applications,manager-volunteers,admin-managers,areas}.ts` |
-| Domain rules | `services/core/src/domain/{users,approvals,managers}.ts` |
+| Endpoints in §3 | `services/core/src/handlers/{me,update-me,volunteer-applications,manager-volunteers,manager-volunteer,manager-volunteer-decision,admin-managers,admin-manager-change,areas}.ts` (one Lambda each) |
+| Domain rules | `services/core/src/domain/{me,volunteers,managers,areas}.ts` (pure) and `user-use-cases.ts` (load → rule → save) |
+| Stores | `packages/backend/src/users/` (`UserStore`, `UserDirectory`) and `packages/backend/src/areas/` (`AreaStore`), each with a DynamoDB and an in-memory version |
+| Live check | `scripts/seed.ts`, `scripts/smoke-p1.ts` (§8) |
 | First admin and test accounts | `scripts/seed.ts` |
 
 ---
@@ -105,7 +107,7 @@ These are client-side codes; P4 adds their text to `en.json`.
 
 ## 3. Endpoints
 
-`userId` is the Cognito `sub` (a UUID). All other IDs are ULIDs.
+`userId` is the Cognito `sub`. It is UUID-shaped, but its version and variant bits are not RFC 4122 (e.g. `b1839daa-9071-7084-f272-a35caef94a02`), so the schema accepts any 8-4-4-4-12 hex ID. All other IDs are ULIDs.
 
 ### Types used in this section
 
@@ -299,7 +301,7 @@ interface VolunteerSummary {
   userId: UserId;
   fullName: string;
   displayName: string;
-  photoUrl: string;                 // presigned, 5 min
+  photoUrl: string | null;          // presigned, 5 min; null until profile photos exist (needs P2, §6)
   organisation: string;
   areaId: AreaId;
   status: Exclude<VolunteerStatus, 'NOT_APPLIED'>;
@@ -311,7 +313,9 @@ interface VolunteerSummary {
 }
 ```
 
-Sorted by `submittedAt`, oldest first. Errors: `403 NOT_AREA_MANAGER`.
+Sorted by `submittedAt`, oldest first, within each status. Without `status`, the list is grouped by status (`APPLICANT`, `APPROVED`, `SUSPENDED`, `TRUSTED`) and then by date. An approval that has expired is listed under its stored status but shown as `APPLICANT` (`TRU-9`).
+
+Errors: `403 NOT_AREA_MANAGER`; `400 VALIDATION_FAILED` (`field: "query.areaId"`) when an admin, or a manager of several areas, leaves out `areaId`.
 
 ---
 
@@ -468,10 +472,11 @@ type ManagerChangeRequest =
 
 **Rules**
 
-- `APPOINT` sets `role = MANAGER` and `managerOf`, and adds the user to each `AREA#` item's `managerIds` (so core can notify them).
+- `APPOINT` sets `role = MANAGER` and `managerOf`, and adds `userId → group` to each area item's `managers` map, in the same transaction (so core can notify them).
 - `REMOVE` sets `role = MEMBER`. Their next request to any manager endpoint returns `403` (`MAN-4`).
 - An admin is never appointed through this endpoint. The first admin is set by `scripts/seed.ts`.
-- The pilot needs at least two managers per area. The response includes the header `X-Warning: FEWER_THAN_TWO_MANAGERS` when an area drops below two.
+- The pilot needs at least two managers per area. The response includes the header `X-Warning: FEWER_THAN_TWO_MANAGERS <areaId,…>` when an area has fewer than two after the change.
+- Every appointment and removal is stored as a `ROLE#<iso>` item with the admin and the reason (`MAN-3`).
 
 ---
 
@@ -500,21 +505,24 @@ interface Area {
 
 | `pk` | `sk` | Attributes |
 | --- | --- | --- |
-| `USER#<sub>` | `PROFILE` | `email`, `displayName`, `fullName`, `photoKey`, `organisation`, `role`, `managerOf`, `managerGroup`, `volunteerStatus`, `suspended`, `applicationAreaId`, `applicationSubmittedAt`, `approvalAreaIds`, `approvalJobTypes`, `approvalExpiresAt`, `travelKm`, `offersNow`, `onDutyUntil`, `dutyArea`, `dutyBase`, `activeIncidentId`*, `openReports`*, `confirmedJobs`*, `createdAt`, `version` |
-| `USER#<sub>` | `APPLICATION` | the `VolunteerApplicationRequest` fields |
+| `USER#<sub>` | `PROFILE` | `email`, `displayName`, `fullName`, `photoKey`, `organisation`, `helpOffered`, `role`, `managerOf`, `managerGroup`, `managerAppointedBy`, `managerAppointedAt`, `volunteerStatus`, `suspended`, `applicationAreaId`, `applicationSubmittedAt`, `statusSubmittedAt` (GSI key, derived), `approvalAreaIds`, `approvalJobTypes`, `approvedBy`, `approvedAt`, `approvalExpiresAt`, `travelKm`, `offersNow`, `onDutyUntil`, `dutyArea`, `dutyBase`, `activeIncidentId`*, `openReports`*, `confirmedJobs`*, `createdAt`, `version` |
+| `USER#<sub>` | `APPLICATION#<iso>` | the `VolunteerApplicationRequest` fields + `submittedAt` (one per application; the newest is shown) |
 | `USER#<sub>` | `APPROVAL#<iso>` | `ApprovalRecord` |
 | `USER#<sub>` | `DECISION#<iso>` | `DecisionRecord` |
-| `AREA#<id>` | `CONFIG` | `name`, `centre`, `radiusM`, `managerIds`, `managerGroups` |
+| `USER#<sub>` | `ROLE#<iso>` | manager appointment or removal: `action`, `by`, `at`, `reason`, `areaIds`, `group` |
+| `AREAS` | `AREA#<id>` | `areaId`, `name`, `centre`, `radiusM`, `managers` (map `userId → group`). One partition, so listing areas is one Query |
 
-\* Written by other sections in their own transactions: `activeIncidentId` by P2 (accept/release), `openReports` by P3 (intake) and P2 (final states), `confirmedJobs` by P2 (confirm). P1 only reads them.
+Null fields are **left out** of stored items (several are GSI keys, and DynamoDB refuses NULL keys); reads restore them as `null`. Every P1 write is a transaction with `version = <read version>`, so two managers deciding at once cannot both win (`409 CONFLICT`).
+
+\* Written by other sections in their own transactions: `activeIncidentId` by P2 (accept/release), `openReports` by P3 (intake) and P2 (final states), `confirmedJobs` by P2 (confirm). P1 only reads them; a P1 save never writes them (`FIELDS_WRITTEN_ELSEWHERE`), so it cannot overwrite a concurrent accept. Their writes need not change `version`.
 
 **GSIs**
 
 | Name | Partition key | Sort key | Used by |
 | --- | --- | --- | --- |
 | `byEmail` | `email` | — | `POST /admin/managers` |
-| `byAreaStatus` | `applicationAreaId` | `statusSubmittedAt` (`<volunteerStatus>#<submittedAt>`) | `GET /manager/volunteers` |
-| `byAreaDuty` (sparse) | `dutyArea` | `onDutyUntil` | P2's `OfferWave` |
+| `byAreaStatus` | `applicationAreaId` | `statusSubmittedAt` (`<volunteerStatus>#<submittedAt>`, or `SUSPENDED#…`; absent when `NOT_APPLIED`) | `GET /manager/volunteers` |
+| `byAreaDuty` (sparse) | `dutyArea` | `onDutyUntil` | P2's `OfferWave`. `dutyArea` is the approved area containing the duty base; it and `onDutyUntil` are removed when duty ends, on suspension and on re-approval |
 
 ---
 
@@ -567,3 +575,17 @@ withApi(
 | `offersNow` outside the approved job types returns `403 JOB_TYPE_NOT_APPROVED` | `VOL-1` |
 | An off-duty volunteer is not in `byAreaDuty` | `VOL-2` |
 | An approval with `expiresAt` in the past shows as `APPLICANT` | `TRU-9` |
+
+---
+
+## 8. Status and live check
+
+All endpoints in §3 are **deployed to dev** (see [PROGRESS.md](../../PROGRESS.md)). Not done yet: `photoUrl` (needs P2's photo links), `VOLUNTEER_*` events and the manager-queue item (need P2's Events table and P3's queue format), returning a suspended volunteer's place (needs P2's `returnPlace`), and `Idempotency-Key` replay (planned in `withApi`).
+
+```bash
+# AWS credentials for the dev account, region ap-south-1
+corepack pnpm --filter @frostlink/scripts seed -- --stage dev [--admin-email <your sign-in email>]
+corepack pnpm --filter @frostlink/scripts smoke:p1 -- --stage dev   # 20 live checks; run the seed again afterwards
+```
+
+The seed creates the `iitism-campus` area and ten `@example.com` test accounts (admin, two managers, four approved volunteers, one Trusted volunteer, one applicant, one reporter); see `scripts/lib/test-accounts.ts`. They all share one password, stored only in SSM at `/frostlink/dev/test-account-password`. `scripts/lib/api-client.ts` signs any of them in through the dev-only test client and calls the API; the scenario tests (P3) can reuse it.

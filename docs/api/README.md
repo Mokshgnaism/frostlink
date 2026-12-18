@@ -72,6 +72,7 @@ interface ApiError {
 | `403` | `FORBIDDEN`, `ACCOUNT_SUSPENDED`, `NOT_AREA_MANAGER`, `CANNOT_DECIDE_OWN_APPLICATION`, `APPROVAL_EXPIRED` | Signed in, but not allowed |
 | `404` | `NOT_FOUND` | Doesn't exist **or** the caller may not know it exists |
 | `409` | `INVALID_STATE`, `PLACES_FULL`, `ALREADY_APPLIED`, `ALREADY_ACTIVE` | Valid request, but not in the current state. **Includes `details.current`** so the app can refresh |
+| `409` | `CONFLICT` | Someone else changed the same record between our read and write (optimistic version check). Reload and retry |
 | `422` | `IDEMPOTENCY_KEY_REUSED` | Same key, different body |
 | `429` | `TOO_MANY_OPEN_REPORTS`, `RATE_LIMITED` | Limit reached (`REP-7`) or throttled |
 | `500` | `INTERNAL` | Bug; logged with `requestId` |
