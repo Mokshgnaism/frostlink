@@ -103,7 +103,7 @@ services/notify  ✗ must not import services/core (they talk only through event
 | CloudFormation logical IDs, Step Functions state names | `PascalCase` | `IncidentsTable`, `OfferWave`, `CheckStarted` |
 | AWS resource names | `kebab-case` with stage | `frostlink-dev-incidents` |
 | SSM parameters | `/frostlink/<stage>/<kebab-name>` | `/frostlink/dev/time-scale` |
-| Git branches | `kebab-case` with owner and topic | `p2/place-workflow` |
+| Git branches | `feature/<what>` or `bugfix/<where>-<what>`, kebab-case, ≤ 40 chars (§11.1) | `feature/place-workflow`, `bugfix/auth-expired-code` |
 
 **`snake_case` is not used in our code.** Keep it only where an outside system requires it, such as Cognito's `id_token` and `access_token`. Map those to `camelCase` at the boundary, inside the adapter.
 
@@ -251,7 +251,38 @@ export const handler = withApi(
 
 ## 11. Git workflow
 
-- `main` is always deployable. Work on `p<N>/<topic>` branches; keep pull requests small (under ~400 changed lines).
+- `main` is always deployable. Never push work directly to it: use a branch and a pull request. Keep pull requests small (under ~400 changed lines).
+
+### 11.1 Branch names
+
+There are only two kinds of branch:
+
+| Kind | Format | Says | Good | Bad |
+| --- | --- | --- | --- | --- |
+| New work | `feature/<what>` | What it adds, in 1–5 words | `feature/cognito-email-otp`, `feature/place-workflow`, `feature/manager-queue-screen` | `feature`, `feature/new`, `feature/updates`, `feature/gourav-stuff` |
+| Bug fix | `bugfix/<where>-<what>` | Where the bug is, then what was wrong, in 2–5 words | `bugfix/auth-expired-code`, `bugfix/places-double-release`, `bugfix/web-draft-lost` | `bug-fix`, `bugfix/fix`, `bugfix/bug-in-code`, `bugfix/issue-12` |
+
+Rules:
+
+- Use lowercase letters, digits and hyphens only, with **at most 40 characters**. Words are separated by single hyphens.
+- **`<what>` names the thing**, not the activity: `feature/inbox-panel`, not `feature/working-on-inbox`.
+- **`<where>`** (the first word of a bug fix) is one of: `auth`, `me`, `volunteers`, `admin`, `areas`, `infra`, `ci`, `shared`, `reports`, `dedup`, `incidents`, `places`, `location`, `scene`, `workflows`, `timers`, `queue`, `notify`, `inbox`, `ws`, `photos`, `web`, `docs`.
+- A topic made only of generic words is refused: `fix`, `bug`, `update`, `changes`, `misc`, `wip`, `test`, `temp`, `stuff`, `work`, `new`, `final`.
+- Don't put people's names or ticket numbers in a branch name. The pull request shows who and why.
+- One branch, one purpose. If you find an unrelated bug, open a separate `bugfix/…` branch.
+
+The **Branch and PR rules** workflow (`.github/workflows/branch-and-pr-rules.yml`) checks the name and the description of every pull request.
+
+### 11.2 Pull request description
+
+Every pull request uses the template in `.github/pull_request_template.md`. Two sections are required, and CI fails if either is empty:
+
+- **What was solved:** the problem or feature in plain words, one to three sentences.
+- **How:** the approach: main files, key decisions, anything a reviewer might find surprising.
+
+**Requirement IDs** and **Tests** are expected for code changes.
+
+### 11.3 Commits
 - **Conventional Commits:** `feat(places): return one place on release (MAT-4)`, `fix(web): keep draft when GPS denied`, `docs: …`, `test: …`, `chore: …`.
 - Every pull request has at least one reviewer. Changes to `packages/shared`, IAM policies or `transition()` need review from their owner (design §11.1).
 - Never commit `.env` files, AWS keys or real people's data. Use only test accounts and invented incidents.

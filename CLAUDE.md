@@ -72,4 +72,6 @@ pnpm scenarios                               # the 13 requirement tests, against
 - Name tests after the requirement they prove: `it('MAT-3: …')`.
 - If a change alters a flow, data shape or permission, update the matching section of the design document in the same change.
 - Commit messages use Conventional Commits with requirement IDs, e.g. `feat(places): return one place on release (MAT-4)`.
+- **Never commit to `main`.** Start each piece of work on a new branch named `feature/<what>` or `bugfix/<where>-<what>`: kebab-case, at most 40 characters, no bare `feature` or `bug-fix`, no generic words like `update`/`fix`/`changes`, no people's names. See `CODING_GUIDELINES.md` §11.1 for the allowed `<where>` words. If the user suggests a name that breaks the rules, propose a valid one.
+- Every pull request uses `.github/pull_request_template.md`. Fill in **What was solved** and **How** with real content; CI rejects empty ones.
 - If the requirements and the design document disagree, or a requirement is ambiguous, check design §15 and ask the user before guessing.
