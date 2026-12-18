@@ -3,8 +3,14 @@
 //
 //   corepack pnpm --filter @frostlink/scripts smoke:p1 -- --stage dev
 import { parseArgs } from 'node:util';
-import type { Me, VolunteerDetail, VolunteerList } from '@frostlink/shared';
-import { testClients, type ApiResponse } from './lib/api-client.ts';
+import { DynamoUserStore } from '@frostlink/backend';
+import {
+  HOME_ALERT_RADIUS_M,
+  type Me,
+  type VolunteerDetail,
+  type VolunteerList,
+} from '@frostlink/shared';
+import { ssmParameter, testClients, type ApiResponse } from './lib/api-client.ts';
 import { PILOT_AREA } from './lib/test-accounts.ts';
 
 const { values } = parseArgs({ options: { stage: { type: 'string', default: 'dev' } } });
@@ -181,6 +187,43 @@ check(
   await volunteer1.get('/manager/volunteers'),
   403,
 );
+
+// ---- Alerts near home (HOM-1, HOM-2, HOM-5): set homes through the API, query the real index.
+const residents = new DynamoUserStore(await ssmParameter(`/frostlink/${stage}/users-table-name`));
+const manager2 = clients.manager2;
+if (!manager2) throw new Error('sign-in failed');
+const near = { lat: centre.lat + 0.0072, lng: centre.lng }; // ~800 m north
+const veryNear = { lat: centre.lat + 0.0007, lng: centre.lng }; // ~80 m
+const far = { lat: centre.lat + 0.0135, lng: centre.lng }; // ~1.5 km
+const homeSaved = await applicant.put<Me>('/me', { home: near });
+check(
+  'HOM-1: save a home, rounded',
+  homeSaved,
+  200,
+  homeSaved.body.home?.lat === Number(near.lat.toFixed(3)),
+);
+check('HOM-1: another user saves a home', await manager2.put('/me', { home: veryNear }), 200);
+check('HOM-1: a third user saves a far home', await admin.put('/me', { home: far }), 200);
+const applicantId = (await applicant.get<Me>('/me')).body.userId;
+const manager2Id = (await manager2.get<Me>('/me')).body.userId;
+const adminId = (await admin.get<Me>('/me')).body.userId;
+const found = await residents.residentsNear(centre, HOME_ALERT_RADIUS_M);
+check(
+  'HOM-2: residents within 1 km found nearest first; 1.5 km left out',
+  { status: 200, body: found, headers: new Headers() },
+  200,
+  found.indexOf(manager2Id) === 0 && found.includes(applicantId) && !found.includes(adminId),
+);
+check('HOM-1: delete a home', await applicant.put('/me', { home: null }), 200);
+const afterDelete = await residents.residentsNear(centre, HOME_ALERT_RADIUS_M);
+check(
+  'HOM-1: a deleted home gets no alert',
+  { status: 200, body: afterDelete, headers: new Headers() },
+  200,
+  !afterDelete.includes(applicantId),
+);
+await manager2.put('/me', { home: null });
+await admin.put('/me', { home: null });
 
 process.stdout.write(
   failures === 0 ? 'All P1 checks passed\n' : `${String(failures)} check(s) failed\n`,

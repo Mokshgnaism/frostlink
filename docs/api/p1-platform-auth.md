@@ -150,6 +150,7 @@ interface Me {
   managerOf: AreaId[];                 // empty unless MANAGER
   managerGroup: string | null;         // e.g. "NSS unit, IIT (ISM)"
   openReports: number;                 // REP-7 counter
+  home: LatLng | null;                 // own saved home, rounded to ~100 m; null = no alerts near home (HOM-1)
   volunteer: VolunteerSelf | null;     // null when NOT_APPLIED
   createdAt: IsoDateTime;
 }
@@ -209,7 +210,7 @@ interface VolunteerSelf {
 
 ### 3.2 `PUT /me`
 
-Updates the user's name, volunteer preferences and duty status (`VOL-1`, `VOL-2`). Every field is optional. Send only what changes.
+Updates the user's name, home (for alerts near home, `HOM-1`), volunteer preferences and duty status (`VOL-1`, `VOL-2`). Every field is optional. Send only what changes.
 
 **Who:** any signed-in user, but `preferences` and `duty` need an `APPROVED`/`TRUSTED` volunteer who is not suspended and whose approval has not expired.
 
@@ -222,6 +223,7 @@ interface UpdateMeRequest {
     travelKm?: number;                           // integer 1–10
     offersNow?: JobType[];                       // must be a subset of approval.jobTypes (VOL-1)
   };
+  home?: LatLng | null;                          // any user: opt in to alerts near home, or null to delete (HOM-1)
   duty?:
     | { onDuty: true; base: LatLng }             // base must be inside an approved area
     | { onDuty: false };
@@ -505,7 +507,7 @@ interface Area {
 
 | `pk` | `sk` | Attributes |
 | --- | --- | --- |
-| `USER#<sub>` | `PROFILE` | `email`, `displayName`, `fullName`, `photoKey`, `organisation`, `helpOffered`, `role`, `managerOf`, `managerGroup`, `managerAppointedBy`, `managerAppointedAt`, `volunteerStatus`, `suspended`, `applicationAreaId`, `applicationSubmittedAt`, `statusSubmittedAt` (GSI key, derived), `approvalAreaIds`, `approvalJobTypes`, `approvedBy`, `approvedAt`, `approvalExpiresAt`, `travelKm`, `offersNow`, `onDutyUntil`, `dutyArea`, `dutyBase`, `activeIncidentId`*, `openReports`*, `confirmedJobs`*, `createdAt`, `version` |
+| `USER#<sub>` | `PROFILE` | `email`, `displayName`, `fullName`, `photoKey`, `organisation`, `helpOffered`, `role`, `managerOf`, `managerGroup`, `managerAppointedBy`, `managerAppointedAt`, `volunteerStatus`, `suspended`, `applicationAreaId`, `applicationSubmittedAt`, `statusSubmittedAt` (GSI key, derived), `approvalAreaIds`, `approvalJobTypes`, `approvedBy`, `approvedAt`, `approvalExpiresAt`, `travelKm`, `offersNow`, `onDutyUntil`, `dutyArea`, `dutyBase`, `home`, `homeCell` (GSI key, derived), `activeIncidentId`*, `openReports`*, `confirmedJobs`*, `createdAt`, `version` |
 | `USER#<sub>` | `APPLICATION#<iso>` | the `VolunteerApplicationRequest` fields + `submittedAt` (one per application; the newest is shown) |
 | `USER#<sub>` | `APPROVAL#<iso>` | `ApprovalRecord` |
 | `USER#<sub>` | `DECISION#<iso>` | `DecisionRecord` |
@@ -522,6 +524,7 @@ Null fields are **left out** of stored items (several are GSI keys, and DynamoDB
 | --- | --- | --- | --- |
 | `byEmail` | `email` | — | `POST /admin/managers` |
 | `byAreaStatus` | `applicationAreaId` | `statusSubmittedAt` (`<volunteerStatus>#<submittedAt>`, or `SUSPENDED#…`; absent when `NOT_APPLIED`) | `GET /manager/volunteers` |
+| `byHomeCell` (sparse) | `homeCell` (geohash-5 of `home`) | — | `ResidentDirectory.residentsNear()` for alerts near home (HOM-2). Projects only `userId`, `home` |
 | `byAreaDuty` (sparse) | `dutyArea` | `onDutyUntil` | P2's `OfferWave`. `dutyArea` is the approved area containing the duty base; it and `onDutyUntil` are removed when duty ends, on suspension and on re-approval |
 
 ---
@@ -585,7 +588,7 @@ All endpoints in §3 are **deployed to dev** (see [PROGRESS.md](../../PROGRESS.m
 ```bash
 # AWS credentials for the dev account, region ap-south-1
 corepack pnpm --filter @frostlink/scripts seed -- --stage dev [--admin-email <your sign-in email>]
-corepack pnpm --filter @frostlink/scripts smoke:p1 -- --stage dev   # 20 live checks; run the seed again afterwards
+corepack pnpm --filter @frostlink/scripts smoke:p1 -- --stage dev   # 26 live checks; run the seed again afterwards
 ```
 
 The seed creates the `iitism-campus` area and ten `@example.com` test accounts (admin, two managers, four approved volunteers, one Trusted volunteer, one applicant, one reporter); see `scripts/lib/test-accounts.ts`. They all share one password, stored only in SSM at `/frostlink/dev/test-account-password`. `scripts/lib/api-client.ts` signs any of them in through the dev-only test client and calls the API; the scenario tests (P3) can reuse it.

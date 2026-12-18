@@ -15,7 +15,12 @@ import {
   UsernameExistsException,
 } from '@aws-sdk/client-cognito-identity-provider';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb';
+import {
+  BatchWriteCommand,
+  DynamoDBDocumentClient,
+  PutCommand,
+  QueryCommand,
+} from '@aws-sdk/lib-dynamodb';
 import {
   GetParameterCommand,
   ParameterNotFound,
@@ -179,6 +184,30 @@ function profileFor(
   }
 }
 
+/** Deletes a test account's history (applications, approvals, decisions, role changes). */
+async function clearHistory(usersTable: string, userId: string): Promise<void> {
+  const result = await dynamo.send(
+    new QueryCommand({
+      TableName: usersTable,
+      KeyConditionExpression: 'pk = :pk',
+      ExpressionAttributeValues: { ':pk': `USER#${userId}` },
+      ProjectionExpression: 'pk, sk',
+    }),
+  );
+  const keys = (result.Items ?? []).filter((item) => item.sk !== 'PROFILE');
+  for (let start = 0; start < keys.length; start += 25) {
+    await dynamo.send(
+      new BatchWriteCommand({
+        RequestItems: {
+          [usersTable]: keys
+            .slice(start, start + 25)
+            .map((key) => ({ DeleteRequest: { Key: { pk: String(key.pk), sk: String(key.sk) } } })),
+        },
+      }),
+    );
+  }
+}
+
 async function main(): Promise<void> {
   const userPoolId = await parameter(`/frostlink/${stage}/user-pool-id`);
   const usersTable = await parameter(`/frostlink/${stage}/users-table-name`);
@@ -201,6 +230,7 @@ async function main(): Promise<void> {
   const managers: Record<string, string> = {};
   for (const account of TEST_ACCOUNTS) {
     const userId = ids.get(account.key) ?? '';
+    await clearHistory(usersTable, userId);
     const profile = profileFor(account, userId, approver, now);
     await dynamo.send(new PutCommand({ TableName: usersTable, Item: toUserItem(profile) }));
     if (profile.approvedBy) {

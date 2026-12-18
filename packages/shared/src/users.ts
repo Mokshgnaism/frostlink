@@ -52,6 +52,13 @@ export const DUTY_HOURS = 4;
 export const APPROVAL_DAYS = 90;
 /** Duty base is rounded to 0.001° (~100 m) before it is stored (SAF-8, design §5.4). */
 export const DUTY_BASE_ROUNDING_DEGREES = 0.001;
+/** Home locations are rounded to 0.001° (~100 m) before they are stored (HOM-1). */
+export const HOME_ROUNDING_DEGREES = 0.001;
+/** Disasters and road blocks alert opted-in users whose home is this close (HOM-2). */
+export const HOME_ALERT_RADIUS_M = 1000;
+/** Geohash precision of the byHomeCell index (≈ 4.9 km cells; a 1 km circle needs ≤ 9 of them). */
+export const HOME_CELL_PRECISION = 5;
+
 /** The pilot needs at least this many managers per area (p1 doc §3.8). */
 export const MIN_MANAGERS_PER_AREA = 2;
 
@@ -78,6 +85,8 @@ export const UpdateMeRequestSchema = z
       })
       .strict()
       .optional(),
+    /** Opt in to alerts near home with a point, or send null to delete it (HOM-1). */
+    home: LatLngSchema.nullable().optional(),
     duty: z
       .discriminatedUnion('onDuty', [
         z.object({ onDuty: z.literal(true), base: LatLngSchema }).strict(),
@@ -190,6 +199,8 @@ export interface Me {
   managerOf: AreaId[];
   managerGroup: string | null;
   openReports: number;
+  /** The user's own saved home (rounded to ~100 m), or null when not opted in (HOM-1). */
+  home: LatLng | null;
   volunteer: VolunteerSelf | null;
   createdAt: IsoDateTime;
 }

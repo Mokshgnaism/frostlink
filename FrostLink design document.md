@@ -272,7 +272,7 @@ Tables are split by **who may read them**, not only by entity. Two tables hold p
 
 | Table | Keys | Items | Notes |
 | --- | --- | --- | --- |
-| **Users** | `pk=USER#id`, `sk=PROFILE` \| `APPLICATION#<iso>` \| `APPROVAL#<iso>` \| `DECISION#<iso>` \| `ROLE#<iso>`; also `pk=AREAS`, `sk=AREA#id` | profile, role, level, suspended, approvedAreas, jobTypes, approvalExpiresAt, onDutyUntil, dutyBase (lat/lng), travelKm, offersNow, activeIncidentId. Area items: name, centre, radius, `managers` map (userId → group) | GSI `byAreaDuty`: `pk=dutyArea`, `sk=onDutyUntil` (sparse: only volunteers on duty) |
+| **Users** | `pk=USER#id`, `sk=PROFILE` \| `APPLICATION#<iso>` \| `APPROVAL#<iso>` \| `DECISION#<iso>` \| `ROLE#<iso>`; also `pk=AREAS`, `sk=AREA#id` | profile, role, level, suspended, approvedAreas, jobTypes, approvalExpiresAt, onDutyUntil, dutyBase (lat/lng), travelKm, offersNow, activeIncidentId. Area items: name, centre, radius, `managers` map (userId → group) | GSI `byAreaDuty`: `pk=dutyArea`, `sk=onDutyUntil` (sparse: only volunteers on duty). GSI `byHomeCell`: `pk=homeCell` (geohash-5; sparse: only users who saved a home, §6.10.1) |
 | **Incidents** | `pk=INC#id`, `sk=META` \| `REPORT#<ulid>` \| `PLACE#<userId>` \| `OFFER#<userId>` \| `SCENE#<ulid>` \| `VERIF#<ulid>` | the aggregate; META holds type, category, sensitive, roundedLocation, cell, needBy, state, label, placesTotal, placesTaken, leadId, version, parentId, embedding | Also `pk=CELL#<geohash6>`, `sk=INC#id` index items (see §6.2). GSI `byArea`: `pk=area`, `sk=state#updatedAt` for lists (`STA-2`). GSI `managerQueue`: `pk=area`, `sk=queueKey` (sparse, §6.9) |
 | **Events** | `pk=INC#id` \| `USER#id`, `sk=<ulid>` | id, actor, from, to, reason, `notify[]` | Written in the same transaction as every change. Is the timeline (`STA-1`) and the outbox (stream on) |
 | **Intake** | `pk=reportId` | pending report, status `RECEIVED`/`ASK`/`DONE`, result | Stream on → Pipe → FIFO. TTL 1 day |
@@ -455,6 +455,14 @@ notifier: for each recipient → Put Inbox (attribute_not_exists) → if new, Po
 - **On duty mode:** Screen Wake Lock API + a sound per offer; auto-off after 4 h.
 - **Replay test:** the bus has an **archive**; replaying yesterday's events creates no new inbox entries (`NOT-5`).
 
+#### 6.10.1 Alerts near home (`HOM-1`…`HOM-5`, added 18 Dec)
+
+- **Opt-in:** `PUT /me { home: LatLng | null }`. The home is rounded to 0.001° (~100 m) and stored on the profile. Its geohash-5 cell goes into the sparse GSI `Users.byHomeCell` (projection: `userId`, `home`). Sending `null` deletes both.
+- **Who is alerted:** when a **disaster or road block** incident is created (never a help request, `HOM-4`), the code that creates it calls `ResidentDirectory.residentsNear(point, 1000)` from `@frostlink/backend`. That queries the ≤ 9 cells covering a 1 km circle, then filters by haversine distance. The returned user IDs go into that Event's `notify[]` with template `HOME_ALERT` and params `{category, label: "UNVERIFIED"}`. The incident is never delayed by this.
+- **Which point:** the exact report location, read only where it is already allowed (the creating code in intake/`dedupWorker`), and never written into the Event (`HOM-5`, `SAF-3`).
+- **Second alert (`HOM-3`):** the alerted user IDs are saved on the incident META as `homeAlerted` (a string set). Verify and clear write `HOME_ALERT_UPDATE` to the same users, with `label: "VERIFIED" | "CLEARED"`.
+- **Privacy:** homes are never returned to anyone but their owner, never logged and never in a message. A home is a place the user chose, not tracking, so `SAF-8` still holds.
+
 ### 6.11 Sign-in (`OTP-1`…`OTP-5`)
 
 - Cognito user pool, Essentials plan, choice-based sign-in, first factor `EMAIL_OTP`, SES as email sender, managed-login domain configured (required by Cognito even though we use our own UI).
@@ -591,7 +599,7 @@ Times are IST.
 
 ### 11.3 Cut line
 
-If the 12:00 checkpoint fails, cut from the bottom: Collect mission → road blocks → duplicate joining (P3 keeps P2's direct create) → disaster verification. **Never cut:** approval, places, reassignment, location checks, inbox.
+If the 12:00 checkpoint fails, cut from the bottom: Collect mission → alerts near home (`HOM-*`) → road blocks → duplicate joining (P3 keeps P2's direct create) → disaster verification. **Never cut:** approval, places, reassignment, location checks, inbox.
 
 ---
 

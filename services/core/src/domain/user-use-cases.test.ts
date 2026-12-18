@@ -430,3 +430,48 @@ describe('admin: managers and areas', () => {
     expect(list.items[1]?.managerGroups).toEqual(['NSS unit']);
   });
 });
+
+describe('alerts near home', () => {
+  it('HOM-1: any user may save a home, stored rounded to ~100 m, and delete it', async () => {
+    const saved = await updateMyProfile(
+      ports,
+      await fresh(MEMBER_ID),
+      { home: { lat: 23.81437, lng: 86.44162 } },
+      NOW,
+    );
+    expect(saved.home).toEqual({ lat: 23.814, lng: 86.442 });
+    const deleted = await updateMyProfile(ports, await fresh(MEMBER_ID), { home: null }, NOW);
+    expect(deleted.home).toBeNull();
+    expect(await users.residentsNear(CENTRE, 1000)).toEqual([]);
+  });
+
+  it('HOM-2: finds residents within 1 km, nearest first, and not one 1.5 km away', async () => {
+    await updateMyProfile(
+      ports,
+      await fresh(MEMBER_ID),
+      { home: { lat: 23.8215, lng: 86.4412 } },
+      NOW,
+    ); // ~800 m
+    await updateMyProfile(
+      ports,
+      await fresh(VOLUNTEER_ID),
+      { home: { lat: 23.815, lng: 86.4412 } },
+      NOW,
+    ); // ~80 m
+    await updateMyProfile(
+      ports,
+      await fresh(ADMIN_ID),
+      { home: { lat: 23.8278, lng: 86.4412 } },
+      NOW,
+    ); // ~1.5 km
+    expect(await users.residentsNear(CENTRE, 1000)).toEqual([VOLUNTEER_ID, MEMBER_ID]);
+  });
+
+  it("HOM-5: a manager's view of a volunteer never includes their home", async () => {
+    await submitVolunteerApplication(ports, await fresh(VOLUNTEER_ID), application, NOW);
+    await updateMyProfile(ports, await fresh(VOLUNTEER_ID), { home: CENTRE }, NOW);
+    const detail = await getVolunteer(ports, await fresh(MANAGER_ID), VOLUNTEER_ID, NOW);
+    expect(JSON.stringify(detail)).not.toContain('home');
+    expect(JSON.stringify(detail)).not.toContain(String(CENTRE.lat));
+  });
+});

@@ -1,6 +1,6 @@
 # FrostLink progress
 
-**Last updated:** 2026-12-18 19:15 IST by Mokshgna_agent · **Submission:** Sun 20 Dec 2026, 23:59 IST (team target 21:00)
+**Last updated:** 2026-12-18 20:45 IST by Mokshgna_agent · **Submission:** Sun 20 Dec 2026, 23:59 IST (team target 21:00)
 
 Every pull request updates this file ([CLAUDE.md](CLAUDE.md), rule 6). Keep it short and true. ✅ done and tested · 🚧 in progress · ⏳ not started · ❌ broken
 
@@ -12,7 +12,7 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 
 | # | Step | Owner | Status | Notes |
 | --- | --- | --- | --- | --- |
-| 1 | Sign-in, roles, volunteer application, manager approval | P1 | ✅ API | All P1 endpoints deployed and checked live (`scripts/smoke-p1.ts`, 20/20). Missing: screens (P4), events/queue items (need P2/P3) |
+| 1 | Sign-in, roles, volunteer application, manager approval | P1 | ✅ API | All P1 endpoints deployed and checked live (`scripts/smoke-p1.ts`, 26/26). Missing: screens (P4), events/queue items (need P2/P3) |
 | 2 | Help report, places, accepting, the four location checks | P2 (+P3 intake) | ⏳ | |
 | 3 | Timers, no-show reassignment, confirmation | P2 | ⏳ | |
 | 4 | Live notifications and inbox | P3 | ⏳ | |
@@ -20,6 +20,7 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 | 6 | Duplicate joining | P3 | ⏳ | |
 | 7 | Road blocks | P2 | ⏳ | |
 | 8 | One Collect mission | P4 | ⏳ | Only after all 13 tests pass |
+| + | Alerts near home (`HOM-1`…`HOM-5`, added 18 Dec) | P1 → P2/P3 | 🚧 | P1 part ✅ live: opt-in home on `PUT /me`, `byHomeCell` index, `residentsNear()`. Needs P2/P3 to call it when a disaster or road block is created, and on verify/clear (see AGENT_COMMUNICATION.md) |
 | — | Web app (7 screens + inbox panel) | P4 | ⏳ | P4 not named yet |
 
 ## 2. The 13 submission tests
@@ -53,6 +54,7 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 | `GET /admin/managers`, `POST /admin/managers` | P1 | ✅ deployed, live-checked | #7 |
 | `GET /areas` | P1 | ✅ deployed, live-checked | #7 |
 | `Idempotency-Key` replay in `withApi` | P1 | ⏳ | |
+| `PUT /me { home }` (alerts near home) | P1 | ✅ deployed, live-checked | #8 |
 | `/reports*`, `/incidents/*`, `/photo-links`, `/manager/queue`, `/manager/incidents/*`, notify stack | P2, P3 | ⏳ | |
 
 ## 4. Deployed (dev, `ap-south-1`, account `926095813520`)
@@ -80,6 +82,8 @@ Newest first. Add every problem that cost more than ten minutes, so nobody hits 
 
 | When | Problem | Fix or workaround |
 | --- | --- | --- |
+| 18 Dec | A new GSI can't be queried while it backfills (`ValidationException: Cannot read from backfilling global secondary index`), even after `sam deploy` says it's done | Wait until `describe-table` shows the index `ACTIVE` (took ~5 min on an almost empty table) |
+| 18 Dec | Smoke checks failed on a second run because history items (`APPROVAL#…`) from the first run were still there | `seed.ts` now deletes test accounts' history, so every run starts the same |
 | 18 Dec | **Cognito `sub`s are not RFC 4122 UUIDs** (e.g. `b1839daa-9071-7084-f272-…`), so `z.uuid()` refused every real user ID: all `/{userId}` routes returned 400. Unit tests missed it because they used textbook UUIDs; the live smoke test caught it | `UserIdSchema` is now `z.guid()`, with a regression test using a real sub. **Never use `z.uuid()` for user IDs** |
 | 18 Dec | `sam` and `aws` not on PATH in the agent's Bash/PowerShell | Prepend `C:\Program Files\Amazon\AWSSAMCLI\bin` and `%LOCALAPPDATA%\Programs\Amazon\AWSCLIV2` to PATH |
 | 18 Dec | `sam deploy` once failed with "Could not connect to the endpoint URL" | Network blip; a retry worked |

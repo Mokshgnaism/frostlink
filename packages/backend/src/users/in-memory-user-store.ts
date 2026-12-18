@@ -1,8 +1,16 @@
 // In-memory UserStore and UserDirectory for tests. Behaves like DynamoUserStore
 // (CODING_GUIDELINES §2, Liskov), including version conflicts and area updates.
-import { DomainError, type AreaId, type UserId, type VolunteerListStatus } from '@frostlink/shared';
+import {
+  DomainError,
+  haversineMetres,
+  type AreaId,
+  type LatLng,
+  type UserId,
+  type VolunteerListStatus,
+} from '@frostlink/shared';
 import type { InMemoryAreaStore } from '../areas/in-memory-area-store.ts';
 import { volunteerListKey } from './dynamo-user-store.ts';
+import type { ResidentDirectory } from './resident-directory.ts';
 import type { UserDirectory, VolunteerPage } from './user-directory.ts';
 import {
   FIELDS_WRITTEN_ELSEWHERE,
@@ -12,7 +20,7 @@ import {
   type UserStore,
 } from './user-record.ts';
 
-export class InMemoryUserStore implements UserStore, UserDirectory {
+export class InMemoryUserStore implements UserStore, UserDirectory, ResidentDirectory {
   readonly users = new Map<UserId, UserRecord>();
   readonly historyItems = new Map<UserId, UserHistoryItem[]>();
 
@@ -98,6 +106,18 @@ export class InMemoryUserStore implements UserStore, UserDirectory {
         const user = this.users.get(id);
         return user ? [structuredClone(user)] : [];
       }),
+    );
+  }
+
+  residentsNear(point: LatLng, radiusM: number): Promise<UserId[]> {
+    return Promise.resolve(
+      [...this.users.values()]
+        .flatMap((user) =>
+          user.home ? [{ userId: user.userId, distance: haversineMetres(point, user.home) }] : [],
+        )
+        .filter((entry) => entry.distance <= radiusM)
+        .sort((a, b) => a.distance - b.distance)
+        .map((entry) => entry.userId),
     );
   }
 }

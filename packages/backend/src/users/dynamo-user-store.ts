@@ -13,8 +13,19 @@ import {
   TransactWriteCommand,
   type TransactWriteCommandInput,
 } from '@aws-sdk/lib-dynamodb';
-import { DomainError, type AreaId, type UserId, type VolunteerListStatus } from '@frostlink/shared';
+import {
+  DomainError,
+  HOME_CELL_PRECISION,
+  geohashEncode,
+  geohashesCovering,
+  haversineMetres,
+  type AreaId,
+  type LatLng,
+  type UserId,
+  type VolunteerListStatus,
+} from '@frostlink/shared';
 import { areaKey } from '../areas/dynamo-area-store.ts';
+import type { ResidentDirectory } from './resident-directory.ts';
 import type { UserDirectory, VolunteerPage } from './user-directory.ts';
 import {
   FIELDS_WRITTEN_ELSEWHERE,
@@ -44,9 +55,14 @@ export function volunteerListKey(record: UserRecord): string | null {
   return `${status}#${record.applicationSubmittedAt ?? record.createdAt}`;
 }
 
+/** Partition key of the sparse byHomeCell GSI: the home's geohash cell, or null (HOM-1). */
+export function homeCell(record: UserRecord): string | null {
+  return record.home ? geohashEncode(record.home, HOME_CELL_PRECISION) : null;
+}
+
 /** Attributes stored only for an index, computed from the record. */
 function derivedAttributes(record: UserRecord): Record<string, string | null> {
-  return { statusSubmittedAt: volunteerListKey(record) };
+  return { statusSubmittedAt: volunteerListKey(record), homeCell: homeCell(record) };
 }
 
 /**
@@ -124,7 +140,7 @@ function decodeCursor(cursor: string | undefined): Record<string, unknown> | und
   }
 }
 
-export class DynamoUserStore implements UserStore, UserDirectory {
+export class DynamoUserStore implements UserStore, UserDirectory, ResidentDirectory {
   private readonly documentClient: DynamoDBDocumentClient;
 
   constructor(
@@ -279,5 +295,32 @@ export class DynamoUserStore implements UserStore, UserDirectory {
       }
     }
     return found;
+  }
+
+  async residentsNear(point: LatLng, radiusM: number): Promise<UserId[]> {
+    const cells = geohashesCovering(point, radiusM, HOME_CELL_PRECISION);
+    const found: { userId: UserId; distance: number }[] = [];
+    for (const cell of cells) {
+      let startKey: Record<string, unknown> | undefined;
+      do {
+        const result = await this.documentClient.send(
+          new QueryCommand({
+            TableName: this.tableName,
+            IndexName: 'byHomeCell',
+            KeyConditionExpression: 'homeCell = :cell',
+            ExpressionAttributeValues: { ':cell': cell },
+            ...(startKey ? { ExclusiveStartKey: startKey } : {}),
+          }),
+        );
+        for (const item of result.Items ?? []) {
+          const home = item.home as LatLng | undefined;
+          if (!home) continue;
+          const distance = haversineMetres(point, home);
+          if (distance <= radiusM) found.push({ userId: String(item.userId), distance });
+        }
+        startKey = result.LastEvaluatedKey;
+      } while (startKey);
+    }
+    return found.sort((a, b) => a.distance - b.distance).map((entry) => entry.userId);
   }
 }

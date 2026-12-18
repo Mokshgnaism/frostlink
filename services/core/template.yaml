@@ -142,6 +142,7 @@ Resources:
         - { AttributeName: statusSubmittedAt, AttributeType: S }
         - { AttributeName: dutyArea, AttributeType: S }
         - { AttributeName: onDutyUntil, AttributeType: S }
+        - { AttributeName: homeCell, AttributeType: S }
       KeySchema:
         - { AttributeName: pk, KeyType: HASH }
         - { AttributeName: sk, KeyType: RANGE }
@@ -160,6 +161,12 @@ Resources:
             - { AttributeName: dutyArea, KeyType: HASH }
             - { AttributeName: onDutyUntil, KeyType: RANGE }
           Projection: { ProjectionType: ALL }
+        - IndexName: byHomeCell # sparse: only users who saved a home (HOM-1, HOM-2)
+          KeySchema:
+            - { AttributeName: homeCell, KeyType: HASH }
+          Projection:
+            ProjectionType: INCLUDE
+            NonKeyAttributes: [userId, home]
       PointInTimeRecoverySpecification:
         PointInTimeRecoveryEnabled: true
       SSESpecification:
