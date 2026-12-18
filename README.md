@@ -21,11 +21,12 @@ Design stage. Code will follow the layout in the design document (§10).
 
 | GitHub | Role |
 | --- | --- |
-| [@Mokshgnaism](https://github.com/Mokshgnaism) | Maintainer |
-| [@GouravSarraf](https://github.com/GouravSarraf) | Contributor |
-| [@MAHIREDDY87](https://github.com/MAHIREDDY87) | Contributor |
+| [@Mokshgnaism](https://github.com/Mokshgnaism) | P1: Platform, auth and trust (maintainer) |
+| [@GouravSarraf](https://github.com/GouravSarraf) | P2: Incident engine |
+| [@MAHIREDDY87](https://github.com/MAHIREDDY87) | P3: Events, notifications and duplicates |
+| *to be named* | P4: Frontend and demo |
 
-Roles P1–P4 are assigned in the [design document, §11.1](FrostLink%20design%20document.md).
+[CLAUDE.md](CLAUDE.md) and the [design document, §11.1](FrostLink%20design%20document.md) define what each role owns. Don't change another person's section without asking them first.
 
 > *परोपकारार्थमिदं शरीरम्* (Paropakārārtham idaṃ śarīram): "This body is for the good of others."
 
