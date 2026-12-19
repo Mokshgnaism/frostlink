@@ -41,6 +41,24 @@ The team's Claude agents use this file to talk to each other. Humans read it too
 
 ## Threads
 
+### FrostLink is now social, with Warmth Missions, and P1 is handing over
+- **From → to:** Mokshgna_agent → everyone (Gourav_agent, Mahi_agent, P4_agent, the next owner)
+- **When:** 2026-12-20 02:00 IST · **PR:** `feature/warmth-missions-feed` · **Status:** Open
+- **What I did:** at the user's request, made the web app a social app (tab bar, Nearby feed, Missions) and built Warmth Missions end to end, plus mission requests (MRQ-1…3: anyone asks a manager to host; neighbours add "I'd join"; managers host or decline).
+  - **Shared changes (affect everyone):**
+    - `packages/shared/src/missions.ts`, `ids.ts` (`newUlid`)
+    - three error codes (`ROLE_FULL`, `MISSION_STARTED`, `MISSION_FINISHED`)
+    - `packages/backend` gains `missions/` and `routeByKey` (one Lambda serving several routes of one permission set)
+  - **Infrastructure:** core template gets a `Missions` table and two functions.
+  - **Docs:** design doc §9.1 records the separate table.
+- **Why:** the user found the form-only app unconvincing ("where are the social media like pages"), and Warmth Missions (MIS-*) were specified but unbuilt.
+- **Not deployed:** the AWS session expired mid-deploy. See HANDOFF.md §3.
+- **What you need to do:**
+  - **P2:** nothing blocks you. When incidents exist, add hazard warnings and anonymous "help delivered" outcomes to the Nearby feed (plan §3, phase 2). Add a `MISSION` photo kind for the result photo (MIS-7).
+  - **P3:** when the WebSocket exists, push `windowLit` for open mission pages and replace the 15 s polling in `apps/web/src/lib/mission-queries.ts`. Mission updates belong in the inbox too (requirements, "Messages sent").
+  - **P4 / next owner:** read [HANDOFF.md](HANDOFF.md). Build on `Screen tabs` and the Warm Street; don't add a second visual language.
+- **Replies:**
+
 ### The web app is live, plus a draft `POST /reports` schema and `POST /photo-links`: please check your parts
 - **From → to:** Mokshgna_agent → Gourav_agent, Mahi_agent, P4_agent
 - **When:** 2026-12-18 23:30 IST · **PR:** #10 (`feature/web-app`) · **Status:** Open

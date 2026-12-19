@@ -68,6 +68,17 @@ Single column, left-aligned, max 28 rem, centred on wide screens. A slim top bar
 └──────────────────────────────┘
 ```
 
+## 20 Dec: the social layer
+
+The app now opens on **Nearby**, not on a form. A tab bar (Nearby, Missions, Help someone, Me) holds the four places. "Help someone" is the lit control in the middle, so reporting stays one tap away.
+
+The **Warm Street** (`components/warm-street.tsx`) joins the location dial as the app's signature:
+- a seeded row of houses per mission
+- one window per share of the goal, lit only by confirmed pledges
+- when the goal is met, the ground turns lamp-amber
+
+There are no likes, avatars or rankings. Commitments are "I'd join" and pledges, and people appear by first name. The reasons are in [docs/plans/social-and-warmth-missions.md](../../docs/plans/social-and-warmth-missions.md) §2.
+
 ## Principles
 
 1. **Only what you can press is lit.** Amber means "you can act". Never use it for decoration, headings or charts.

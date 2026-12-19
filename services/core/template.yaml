@@ -548,6 +548,114 @@ Resources:
             Method: GET
             Path: /areas
 
+  # ---------------------------------------------------------------- Warmth Missions (MIS-*, MRQ-*)
+
+  # Missions, roles, pledges and mission requests (docs/plans/social-and-warmth-missions.md §6).
+  # Missions hold no coordinates, only a public landmark name, so nothing here is sensitive.
+  MissionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub frostlink-${Stage}-missions
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+        - { AttributeName: areaKey, AttributeType: S }
+        - { AttributeName: createdAt, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: byArea # sparse: only mission and request items carry areaKey
+          KeySchema:
+            - { AttributeName: areaKey, KeyType: HASH }
+            - { AttributeName: createdAt, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+
+  MissionsReadFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-missions-read
+      Handler: index.handler
+      CodeUri: dist/missions-read/
+      Description: GET /missions, /missions/{missionId}, /mission-requests (MIS-1, MIS-3, MRQ-2)
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+          MISSIONS_TABLE: !Ref MissionsTable
+      Policies:
+        - !Ref UsersAccessPolicy
+        - DynamoDBReadPolicy:
+            TableName: !Ref MissionsTable
+      Events:
+        ListMissions:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: /missions }
+        GetMission:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: '/missions/{missionId}' }
+        ListMissionRequests:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: /mission-requests }
+
+  MissionsWriteFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-missions-write
+      Handler: index.handler
+      CodeUri: dist/missions-write/
+      Description: POST under /missions and /mission-requests (MIS-1…MIS-7, MRQ-1…MRQ-3)
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+          MISSIONS_TABLE: !Ref MissionsTable
+      Policies:
+        - !Ref UsersAccessPolicy
+        - !Ref IdempotencyAccessPolicy
+        - DynamoDBCrudPolicy:
+            TableName: !Ref MissionsTable
+      Events:
+        CreateMission:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: /missions }
+        JoinMission:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: '/missions/{missionId}/join' }
+        LeaveMission:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: '/missions/{missionId}/leave' }
+        PledgeToMission:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: '/missions/{missionId}/pledges' }
+        ConfirmPledge:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: '/missions/{missionId}/pledges/{pledgeId}/confirm'
+        FinishMission:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: '/missions/{missionId}/finish' }
+        AskForMission:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: /mission-requests }
+        SupportMissionRequest:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: '/mission-requests/{requestId}/support'
+        DeclineMissionRequest:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: '/mission-requests/{requestId}/decline'
+
   # ---------------------------------------------------------------- Shared config (P1)
 
   # Other stacks and the web app read these instead of hard-coding IDs.

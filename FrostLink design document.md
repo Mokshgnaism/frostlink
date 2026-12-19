@@ -538,9 +538,10 @@ Visual direction: a dark "winter night" base with one warm accent (amber) for ev
 
 ### 9.1 Warmth Missions (P1, after all 13 tests pass)
 
-- Tables: a `MISSION#id` aggregate in the Incidents table (META, `ROLE#`, `PLEDGE#<user>`, `CONTRIB#<ulid>`) and `POINT#id` stock items. No new infrastructure is needed.
+- **As built (20 Dec):** a separate single-table `Missions` table, because the Incidents table did not exist yet. Items: `MISSION#id/MISSION`, `MEMBER#<user>` and `PLEDGE#<ulid>` under it; `REQUEST#id/REQUEST` and `SUPPORT#<user>` for mission requests (MRQ, added 20 Dec); GSI `byArea`. Warmth Points (`MIS-5`) are not built. Full plan, API and decisions: [docs/plans/social-and-warmth-missions.md](docs/plans/social-and-warmth-missions.md).
+- The web app became social on 20 Dec: a tab bar (Nearby, Missions, Help someone, Me) and a Nearby feed of missions and requests per area. The feed never shows help requests, locations or the people helped.
 - Role places use the **same conditional-counter pattern** as incident places (`MIS-2`).
-- Live Warm Street (`MIS-4`): the client sends `{"action":"watch","missionId":…}` on the open WebSocket. The notifier stores `WATCH#mission` items (TTL 2 h) and pushes `windowLit` to the watchers. These pushes are broadcast-only and have no inbox entries.
+- Live Warm Street (`MIS-4`): **for now the mission page polls every 15 s.** Planned: the client sends `{"action":"watch","missionId":…}` on the open WebSocket. The notifier stores `WATCH#mission` items (TTL 2 h) and pushes `windowLit` to the watchers. These pushes are broadcast-only and have no inbox entries.
 - The street is an SVG with one `<rect>` window per goal unit. Confirmed count = lit windows. A short CSS transition shows a window lighting up.
 
 ---

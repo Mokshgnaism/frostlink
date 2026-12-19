@@ -29,3 +29,24 @@ export function istHour(now = new Date()): number {
     ),
   );
 }
+
+const whenFormat = new Intl.DateTimeFormat('en-IN', {
+  timeZone: IST,
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+/** A mission's start, e.g. "Sat, 26 Dec, 4:30 pm". */
+export function formatWhen(iso: string): string {
+  return whenFormat.format(new Date(iso));
+}
+
+/** An IST date ("2026-12-26") and time ("16:30") from a form, as a UTC instant. */
+export function istToIso(date: string, time: string): string | undefined {
+  if (!date || !time) return undefined;
+  const instant = new Date(`${date}T${time}:00+05:30`);
+  return Number.isNaN(instant.getTime()) ? undefined : instant.toISOString();
+}

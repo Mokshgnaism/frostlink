@@ -4,12 +4,15 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { BackIcon, PersonIcon, WindowMark } from './icons.tsx';
+import { TabBar } from './tab-bar.tsx';
 
 export function Screen({
   title,
   back,
   dock,
   wide = false,
+  tabs = false,
+  actions,
   children,
 }: {
   /** Shown as the screen's heading; omit on Home, where the mark stands in. */
@@ -18,6 +21,10 @@ export function Screen({
   back?: string | (() => void);
   dock?: ReactNode;
   wide?: boolean;
+  /** Top-level screens (Nearby, Missions, Me) show the tab bar instead of a dock. */
+  tabs?: boolean;
+  /** Extra controls at the right of the top bar. */
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -54,21 +61,27 @@ export function Screen({
             </Link>
           )}
           <span className="flex-1" />
-          <Link
-            to="/me"
-            className="grid size-12 place-items-center rounded-field text-haze hover:bg-fog hover:text-frost"
-            aria-label={t('app.account')}
-          >
-            <PersonIcon />
-          </Link>
+          {actions}
+          {tabs ? null : (
+            <Link
+              to="/me"
+              className="grid size-12 place-items-center rounded-field text-haze hover:bg-fog hover:text-frost"
+              aria-label={t('app.account')}
+            >
+              <PersonIcon />
+            </Link>
+          )}
         </div>
       </header>
 
-      <main className={`mx-auto w-full flex-1 px-4 pt-6 ${dock ? 'pb-32' : 'pb-12'} ${width}`}>
+      <main
+        className={`mx-auto w-full flex-1 px-4 pt-6 ${dock || tabs ? 'pb-32' : 'pb-12'} ${width}`}
+      >
         {title ? <h1 className="sign mb-6 text-2xl">{title}</h1> : null}
         {children}
       </main>
 
+      {tabs && !dock ? <TabBar /> : null}
       {dock ? (
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-mist/60 bg-fog/95 backdrop-blur-sm">
           <div
