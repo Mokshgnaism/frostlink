@@ -219,7 +219,7 @@ Resources:
       Platform: WEB
       CustomRules:
         # Single-page app: every path without a file extension serves index.html.
-        - Source: '</^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webmanifest)$)([^.]+$)/>'
+        - Source: '</^[^.]+$|\.(?!(css|gif|ico|jpg|js|mjs|png|txt|svg|woff|woff2|ttf|map|json|webmanifest|pbf)$)([^.]+$)/>'
           Target: /index.html
           Status: '200'
 
