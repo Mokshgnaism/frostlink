@@ -146,7 +146,26 @@
   animation: fix-sweep 2.4s linear infinite;
 }
 
+/* Warm Street (MIS-4): a window confirmed while you watch flares once, then stays lit. */
+@keyframes window-flare {
+  0% {
+    fill: var(--color-frost);
+    filter: drop-shadow(0 0 6px var(--color-lamp));
+  }
+  100% {
+    fill: var(--color-lamp);
+    filter: none;
+  }
+}
+.window-flare {
+  animation: window-flare 900ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .window-flare {
+    animation: none;
+  }
+
   .street-window[data-lit='true'] {
     animation: none;
     fill: var(--color-lamp);

@@ -3,10 +3,12 @@ import { Logger } from '@aws-lambda-powertools/logger';
 import {
   DynamoAreaStore,
   DynamoIdempotencyStore,
+  DynamoMissionStore,
   DynamoUserStore,
   S3PhotoStore,
   type ApiDeps,
 } from '@frostlink/backend';
+import type { MissionPorts } from '../domain/missions.ts';
 import type { UserPorts } from '../domain/user-use-cases.ts';
 
 const usersTable = process.env.USERS_TABLE ?? '';
@@ -18,3 +20,7 @@ export const idempotency = new DynamoIdempotencyStore(process.env.IDEMPOTENCY_TA
 export const apiDeps: ApiDeps = { userStore, logger, idempotency };
 export const photoStore = new S3PhotoStore(process.env.PHOTOS_BUCKET ?? '');
 export const userPorts: UserPorts = { users: userStore, areas: areaStore, photos: photoStore };
+export const missionPorts: MissionPorts = {
+  missions: new DynamoMissionStore(process.env.MISSIONS_TABLE ?? ''),
+  areas: areaStore,
+};

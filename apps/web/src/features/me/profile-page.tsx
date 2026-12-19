@@ -7,7 +7,8 @@ import { useLocation, useNavigate } from 'react-router';
 import { LocationFixDial } from '../../components/location-fix.tsx';
 import { Button, ButtonLink, TextButton } from '../../components/ui/button.tsx';
 import { CheckGroup, TextField } from '../../components/ui/fields.tsx';
-import { HomeIcon, WarningIcon } from '../../components/ui/icons.tsx';
+import { Group, RowLink } from '../../components/ui/group.tsx';
+import { HomeIcon, ShieldIcon, WarningIcon } from '../../components/ui/icons.tsx';
 import { Loading, Notice, Screen } from '../../components/ui/screen.tsx';
 import { StatusBadge } from '../../components/ui/status.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
@@ -353,7 +354,7 @@ export function ProfilePage() {
   }, [me.data, location.hash]);
 
   return (
-    <Screen back="/" title={t('me.title')}>
+    <Screen tabs title={t('me.title')}>
       {me.isPending ? (
         <Loading />
       ) : me.error ? (
@@ -362,6 +363,21 @@ export function ProfilePage() {
         </Notice>
       ) : (
         <>
+          {me.data.role !== 'MEMBER' ? (
+            <div className="-mt-8 mb-2">
+              <Group title={t('home.manage')}>
+                <RowLink
+                  to="/manage/volunteers"
+                  icon={<ShieldIcon />}
+                  label={t('home.reviewVolunteers')}
+                />
+                <RowLink to="/missions" icon={<ShieldIcon />} label={t('me.manageMissions')} />
+                {me.data.role === 'ADMIN' ? (
+                  <RowLink to="/admin" icon={<ShieldIcon />} label={t('home.managers')} />
+                ) : null}
+              </Group>
+            </div>
+          ) : null}
           <Section>
             <NameSection me={me.data} />
           </Section>

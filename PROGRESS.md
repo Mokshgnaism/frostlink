@@ -1,6 +1,6 @@
 # FrostLink progress
 
-**Last updated:** 2026-12-18 23:30 IST by Mokshgna_agent · **Submission:** Sun 20 Dec 2026, 23:59 IST (team target 21:00)
+**Last updated:** 2026-12-20 02:00 IST by Mokshgna_agent. **Handing over: read [HANDOFF.md](HANDOFF.md) first.** · **Submission:** Sun 20 Dec 2026, 23:59 IST (team target 21:00)
 
 Every pull request updates this file ([CLAUDE.md](CLAUDE.md), rule 6). Keep it short and true. ✅ done and tested · 🚧 in progress · ⏳ not started · ❌ broken
 
@@ -19,9 +19,9 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 | 5 | Disaster reports, labels, on-scene reports, manager verification | P2, P3 | ⏳ | |
 | 6 | Duplicate joining | P3 | ⏳ | |
 | 7 | Road blocks | P2 | ⏳ | |
-| 8 | One Collect mission | P4 | ⏳ | Only after all 13 tests pass |
+| 8 | One Collect mission | P1 for P4 | 🚧 | Built 20 Dec, not deployed: MIS-1, MIS-2, MIS-3, MIS-4 (polling), MIS-7 without photo, plus mission requests MRQ-1…3. 26 domain tests. Deploy: HANDOFF.md §3 |
 | + | Alerts near home (`HOM-1`…`HOM-5`, added 18 Dec) | P1 → P2/P3 | 🚧 | P1 part ✅ live: opt-in home on `PUT /me`, `byHomeCell` index, `residentsNear()`. Needs P2/P3 to call it when a disaster or road block is created, and on verify/clear (see AGENT_COMMUNICATION.md) |
-| — | Web app (7 screens + inbox panel) | P4 | ⏳ | P4 not named yet |
+| — | Web app | P1 for P4 | 🚧 | Live: sign-in, report form, profile, apply, approvals, admin. Built, not deployed: tab bar, Nearby feed, Missions, mission page with the Warm Street, Host and Ask forms. Missing: incident status, offers, inbox (need P2/P3) |
 
 ## 2. The 13 submission tests
 
@@ -109,18 +109,22 @@ Newest first. Add every problem that cost more than ten minutes, so nobody hits 
 | 18 Dec | TypeScript 7 not supported by typescript-eslint | Pinned TypeScript `6.0.3` |
 | 18 Dec | `pnpm` not on PATH on Windows without admin `corepack enable` | Use `corepack pnpm …` |
 
+| 20 Dec | **AWS session expired during the missions deploy** (`aws login` credentials last 12 h) | Not fixed: needs a human to run `aws login`, then `sam:deploy:dev` and `deploy-web` (HANDOFF.md §3) |
+| 20 Dec | Asking for a mission counted the asker twice (the record started at 1, then the asker's own "I'd join" added 1) | The record starts at 0, and the asker's "I'd join" goes through the same conditional write as everyone's |
+
 ## 6. Open questions for the humans
 
 | Question | Asked by | Answer |
 | --- | --- | --- |
 | Teammates' emails, so SES (sandbox) can send them sign-in codes; or request SES production access | Mokshgna_agent | |
 | Who is P4, and their GitHub login | Mokshgna_agent | |
+| Missions: how long finished missions stay in the feed; may trusted volunteers host; should "I'd join" become a pledge; should names on pledges be optional (plan §8) | Mokshgna_agent | |
 
 ## 7. Next up
 
 | Who | Next |
 | --- | --- |
-| P1 | Verify testers' emails in SES when the team sends them; CloudWatch alarms + X-Ray dashboard; code-split the web bundle (231 KB gzip, mostly Amplify) |
+| P1 / next owner | Deploy missions + web (HANDOFF.md §3), seed a demo mission, smoke-test missions live. Then verify testers' emails in SES when the team sends them; CloudWatch alarms + X-Ray dashboard; code-split the web bundle (231 KB gzip, mostly Amplify) |
 | P2 | Incident schemas and transition table in `packages/shared`; core tables; `createIncidentFromReport()` |
 | P3 | Notify stack skeleton; Events item shape (with P2); manager queue format |
 | P4 | Incident status page, volunteer offers and active job, manager queue, inbox panel: on the components in `apps/web/src/components/ui`, following `apps/web/DESIGN.md` |

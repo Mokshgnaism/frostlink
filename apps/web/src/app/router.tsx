@@ -6,9 +6,13 @@ import { ButtonLink } from '../components/ui/button.tsx';
 import { Loading, Screen } from '../components/ui/screen.tsx';
 import { AdminPage } from '../features/admin/admin-page.tsx';
 import { SignInPage } from '../features/auth/sign-in-page.tsx';
-import { HomePage } from '../features/home/home-page.tsx';
 import { VolunteerDetailPage } from '../features/manage/volunteer-detail-page.tsx';
 import { VolunteersPage } from '../features/manage/volunteers-page.tsx';
+import { AskMissionPage } from '../features/missions/ask-mission-page.tsx';
+import { HostMissionPage } from '../features/missions/host-mission-page.tsx';
+import { MissionPage } from '../features/missions/mission-page.tsx';
+import { MissionsPage } from '../features/missions/missions-page.tsx';
+import { NearbyPage } from '../features/nearby/nearby-page.tsx';
 import { ProfilePage } from '../features/me/profile-page.tsx';
 import { ReportPage } from '../features/report/report-page.tsx';
 import { ApplyPage } from '../features/volunteer/apply-page.tsx';
@@ -45,7 +49,11 @@ const guarded = (element: ReactNode) => <RequireSession>{element}</RequireSessio
 
 export const router = createBrowserRouter([
   { path: '/sign-in', element: <SignInPage /> },
-  { path: '/', element: guarded(<HomePage />) },
+  { path: '/', element: guarded(<NearbyPage />) },
+  { path: '/missions', element: guarded(<MissionsPage />) },
+  { path: '/missions/new', element: guarded(<HostMissionPage />) },
+  { path: '/missions/ask', element: guarded(<AskMissionPage />) },
+  { path: '/missions/:missionId', element: guarded(<MissionPage />) },
   { path: '/report', element: guarded(<ReportPage />) },
   { path: '/me', element: guarded(<ProfilePage />) },
   { path: '/volunteer/apply', element: guarded(<ApplyPage />) },

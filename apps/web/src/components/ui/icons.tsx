@@ -161,3 +161,91 @@ export function HazardSign({ size = 36 }: { size?: number }) {
     </svg>
   );
 }
+
+// ---------------------------------------------------------------- tab bar
+
+/** Nearby: three houses on a street. */
+export const StreetIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <path d="M2.5 20.5h19M4 20.5v-7l3.5-3 3.5 3v7M13 20.5V8.5h7v12" />
+    <path d="M15.5 11.5h2M15.5 15h2" />
+  </Stroke>
+);
+
+/** Missions: a small fire people gather around. */
+export const FireIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <path d="M12 3.5c1 3 4.5 4.5 4.5 9a4.5 4.5 0 0 1-9 0c0-2 1-3.5 2-4.5.3 1.5 1 2.5 2 2.5 0-2.5-1-4.5.5-7z" />
+    <path d="M4.5 20.5l15-3M19.5 20.5l-15-3" />
+  </Stroke>
+);
+
+export const PlusIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <path d="M12 5v14M5 12h14" />
+  </Stroke>
+);
+
+// ---------------------------------------------------------------- mission-type pictograms
+
+/** Collect: a stack of folded blankets. */
+export function CollectSign({ size = 36 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <rect x="5" y="20" width="22" height="7" rx="2" fill="currentColor" />
+      <rect x="7" y="12.5" width="18" height="6.5" rx="2" fill="currentColor" />
+      <rect x="9" y="5.5" width="14" height="6" rx="2" fill="currentColor" />
+      <path
+        d="M9 23.5h14M11 15.75h10"
+        stroke="var(--sign-ground, #fff)"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/** Cook: a pot with steam. */
+export function CookSign({ size = 36 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <path d="M6 15h20v6a6 6 0 0 1-6 6h-8a6 6 0 0 1-6-6z" fill="currentColor" />
+      <rect x="3" y="15" width="26" height="3" rx="1.5" fill="currentColor" />
+      <path
+        d="M12 11c-1.5-1.5 1.5-3 0-5M16.5 11c-1.5-1.5 1.5-3 0-5M21 11c-1.5-1.5 1.5-3 0-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/** Visit: a house with its door open and the light on. */
+export function VisitSign({ size = 36 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <path d="M4 28V14L16 4l12 10v14z" fill="currentColor" />
+      <rect x="13" y="18" width="6" height="10" rx="1" fill="var(--sign-ground, #fff)" />
+      <rect x="20.5" y="15" width="4" height="4" rx="0.8" fill="var(--sign-ground, #fff)" />
+    </svg>
+  );
+}
+
+/** Gather: a Lohri fire with crossed logs. */
+export function GatherSign({ size = 36 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <path
+        d="M16 3c1.5 4 6.5 6 6.5 12a6.5 6.5 0 0 1-13 0c0-3 1.5-5 3-6.5.4 2 1.4 3.5 2.8 3.5C15.3 8.5 14 6 16 3z"
+        fill="currentColor"
+      />
+      <path
+        d="M16 13c.7 2 2.8 3 2.8 5.5a2.8 2.8 0 0 1-5.6 0c0-1.5.8-2.3 1.5-3 .2.8.6 1.3 1.1 1.3 0-1.4-.4-2.4.2-3.8z"
+        fill="var(--sign-ground, #fff)"
+      />
+      <path d="M4 29l24-5M28 29L4 24" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
