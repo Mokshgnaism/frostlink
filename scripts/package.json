@@ -7,11 +7,15 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "seed": "node --experimental-transform-types --no-warnings seed.ts",
-    "smoke:p1": "node --experimental-transform-types --no-warnings smoke-p1.ts"
+    "smoke:p1": "node --experimental-transform-types --no-warnings smoke-p1.ts",
+    "web-env": "node --experimental-transform-types --no-warnings web-env.ts",
+    "deploy-web": "node --experimental-transform-types --no-warnings deploy-web.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-amplify": "3.1193.0",
     "@aws-sdk/client-cognito-identity-provider": "3.1193.0",
     "@aws-sdk/client-dynamodb": "3.1193.0",
+    "@aws-sdk/client-location": "3.1193.0",
     "@aws-sdk/client-ssm": "3.1193.0",
     "@aws-sdk/lib-dynamodb": "3.1193.0",
     "@frostlink/backend": "workspace:*",

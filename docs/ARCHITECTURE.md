@@ -52,7 +52,7 @@ The core never calls notify. Events leave the core only through the `Events` tab
 | `services/core/src/triggers/` | Cognito triggers | P1 |
 | `services/core/build.mjs` | Bundles each handler/trigger to `dist/<name>/index.mjs` with esbuild | P1 |
 | `services/notify` | Notification stack | P3 |
-| `apps/web` | The PWA | P4 |
+| `apps/web` | The PWA: screens, design tokens ([DESIGN.md](../apps/web/DESIGN.md)), [README](../apps/web/README.md) | P4 (P1 built the first screens) |
 | `scripts/seed.ts`, `scripts/scenarios/` | Test data; the 13 submission tests against dev | P1, P3 |
 | `docs/api/` | API conventions and per-section endpoint specs | each owner |
 
@@ -106,6 +106,7 @@ These are the "Rules you must not break" in [CLAUDE.md](../CLAUDE.md):
 corepack pnpm install
 corepack pnpm check                       # lint, typecheck, unit tests, format
 cd services/core && node build.mjs && sam build && sam deploy   # deploy core to dev
+corepack pnpm --filter @frostlink/scripts deploy-web -- --stage dev   # build and deploy the web app to Amplify
 ```
 
 Test data: `corepack pnpm --filter @frostlink/scripts seed -- --stage dev` creates the pilot area and ten `test.*@example.com` accounts; `scripts/lib/api-client.ts` signs any of them in and calls the API (use it for scenario tests).

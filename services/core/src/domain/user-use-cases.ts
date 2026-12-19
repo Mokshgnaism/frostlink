@@ -1,6 +1,13 @@
 // P1 use cases: load → apply a pure rule → save in one transaction → build the response.
 // Handlers call exactly one of these (CLAUDE.md "How to work"). Owner: P1.
-import type { AreaStore, UserDirectory, UserRecord, UserStore } from '@frostlink/backend';
+import {
+  profilePhotoPrefix,
+  type AreaStore,
+  type PhotoStore,
+  type UserDirectory,
+  type UserRecord,
+  type UserStore,
+} from '@frostlink/backend';
 import {
   DomainError,
   type AreaList,
@@ -9,12 +16,15 @@ import {
   type ManagerList,
   type ManagerSummary,
   type Me,
+  type PhotoLink,
+  type PhotoLinkRequest,
   type UpdateMeRequest,
   type UserId,
   type VolunteerApplicationRequest,
   type VolunteerDecisionRequest,
   type VolunteerDetail,
   type VolunteerList,
+  type VolunteerSummary,
 } from '@frostlink/shared';
 import { managesArea, requireAreas, toArea } from './areas.ts';
 import {
@@ -35,6 +45,26 @@ import {
 export interface UserPorts {
   users: UserStore & UserDirectory;
   areas: AreaStore;
+  photos: PhotoStore;
+}
+
+/** Managers see the applicant's face through a 5-minute link (TRU-7, design §6.12). */
+async function withPhoto<T extends VolunteerSummary>(
+  ports: UserPorts,
+  user: UserRecord,
+  view: T,
+): Promise<T> {
+  return { ...view, photoUrl: await ports.photos.viewUrl(user.photoKey) };
+}
+
+/** POST /photo-links: an upload link for one photo of the caller's. */
+export async function createPhotoLink(
+  ports: UserPorts,
+  user: UserRecord,
+  request: PhotoLinkRequest,
+  now: Date,
+): Promise<PhotoLink> {
+  return ports.photos.uploadLink(request.kind, user.userId, now);
 }
 
 async function requireUser(ports: UserPorts, userId: UserId, code: 'NOT_FOUND' | 'USER_NOT_FOUND') {
@@ -62,6 +92,12 @@ export async function submitVolunteerApplication(
   now: Date,
 ): Promise<Me> {
   await requireAreas(ports.areas, [request.areaId], 'body.areaId');
+  // Only a photo this user uploaded (POST /photo-links puts it under their ID).
+  if (!request.photoKey.startsWith(profilePhotoPrefix(user.userId))) {
+    throw new DomainError('VALIDATION_FAILED', 'Upload the photo first', {
+      field: 'body.photoKey',
+    });
+  }
   const saved = await ports.users.save(applyAsVolunteer(user, request, now));
   return toMe(saved, now);
 }
@@ -82,7 +118,11 @@ export async function listVolunteers(
   }
   const page = await ports.users.listVolunteers(areaId, query.status, query.limit, query.cursor);
   return {
-    items: page.items.map((volunteer) => toVolunteerSummary(volunteer, now)),
+    items: await Promise.all(
+      page.items.map((volunteer) =>
+        withPhoto(ports, volunteer, toVolunteerSummary(volunteer, now)),
+      ),
+    ),
     nextCursor: page.nextCursor,
   };
 }
@@ -95,7 +135,11 @@ export async function getVolunteer(
 ): Promise<VolunteerDetail> {
   const target = await requireUser(ports, userId, 'NOT_FOUND');
   assertCanManageVolunteer(actor, target);
-  return toVolunteerDetail(target, await ports.users.history(userId), now);
+  return withPhoto(
+    ports,
+    target,
+    toVolunteerDetail(target, await ports.users.history(userId), now),
+  );
 }
 
 export async function decideVolunteer(
@@ -111,7 +155,7 @@ export async function decideVolunteer(
   }
   const target = await requireUser(ports, userId, 'NOT_FOUND');
   const saved = await ports.users.save(decideOnVolunteer(actor, target, request, now));
-  return toVolunteerDetail(saved, await ports.users.history(userId), now);
+  return withPhoto(ports, saved, toVolunteerDetail(saved, await ports.users.history(userId), now));
 }
 
 export async function listManagers(ports: UserPorts): Promise<ManagerList> {

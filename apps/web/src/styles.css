@@ -1,0 +1,175 @@
+/* Tokens from apps/web/DESIGN.md. Only `lamp` means "you can act". */
+@import 'tailwindcss';
+
+@theme {
+  --color-night: #0f1b2d;
+  --color-fog: #172740;
+  --color-mist: #243a5e;
+  --color-frost: #e9eff7;
+  --color-haze: #9db0cb;
+  --color-lamp: #f5b041;
+  --color-lamp-deep: #d9902a;
+  --color-ember: #ff8a73;
+  --color-ice: #8fd3f4;
+
+  --font-sans:
+    'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-sign: 'Overpass Variable', 'Overpass', 'Atkinson Hyperlegible Next Variable', sans-serif;
+
+  /* Type scale, about a major third: 14 · 17 · 21 · 27 · 34 · 56 */
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.3125rem;
+  --text-lg--line-height: 1.3;
+  --text-xl: 1.6875rem;
+  --text-xl--line-height: 1.15;
+  --text-2xl: 2.125rem;
+  --text-2xl--line-height: 1.1;
+  --text-3xl: 3.5rem;
+  --text-3xl--line-height: 1;
+
+  /* Radius follows hierarchy: plates > groups > fields > chips. */
+  --radius-plate: 1.25rem;
+  --radius-group: 1rem;
+  --radius-field: 0.75rem;
+}
+
+@layer base {
+  html {
+    background: var(--color-night);
+    color: var(--color-frost);
+    font-family: var(--font-sans);
+    font-size: 100%;
+    -webkit-tap-highlight-color: transparent;
+    color-scheme: dark;
+  }
+
+  body {
+    min-height: 100dvh;
+    font-size: var(--text-base);
+    line-height: 1.5;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Visible keyboard focus everywhere, in the action colour. */
+  :focus-visible {
+    outline: 3px solid var(--color-lamp);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: var(--color-lamp);
+    color: var(--color-night);
+  }
+
+  input,
+  textarea,
+  select,
+  button {
+    font: inherit;
+    color: inherit;
+  }
+}
+
+@layer components {
+  /* Signage voice: titles, report plates, numbers you act on. */
+  .sign {
+    font-family: var(--font-sign);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The only glow in the app: a lit button, like a window at night. */
+  .lit {
+    background: var(--color-lamp);
+    color: var(--color-night);
+    box-shadow:
+      0 0 0 1px rgb(245 176 65 / 0.35),
+      0 8px 28px -6px rgb(245 176 65 / 0.45);
+  }
+
+  .lit:hover {
+    background: #f8bd5a;
+  }
+
+  .lit:active {
+    background: var(--color-lamp-deep);
+  }
+
+  .lit:disabled {
+    background: var(--color-mist);
+    color: var(--color-haze);
+    box-shadow: none;
+  }
+}
+
+/* The street on the sign-in screen lights once (DESIGN.md, principle 5). */
+@keyframes window-light {
+  from {
+    fill: var(--color-mist);
+  }
+  to {
+    fill: var(--color-lamp);
+  }
+}
+
+.street-window {
+  fill: var(--color-mist);
+}
+
+.street-window[data-lit='true'] {
+  animation: window-light 420ms ease-out forwards;
+}
+
+/* The accuracy disc tightens as the GPS settles. */
+.fix-disc {
+  transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes fix-sweep {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.fix-sweep {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: fix-sweep 2.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .street-window[data-lit='true'] {
+    animation: none;
+    fill: var(--color-lamp);
+  }
+  .fix-disc {
+    transition: none;
+  }
+  .fix-sweep {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* Map attribution (required by AWS/HERE): kept, but in the night palette, not a white pill. */
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact {
+  background-color: color-mix(in oklab, var(--color-night) 85%, transparent);
+  color: var(--color-haze);
+}
+.maplibregl-map .maplibregl-ctrl-attrib a {
+  color: var(--color-haze);
+}
+.maplibregl-map .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button {
+  background-color: transparent;
+  filter: invert(1);
+}

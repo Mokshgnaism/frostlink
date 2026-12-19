@@ -8,6 +8,7 @@ import { DynamoUserStore } from '@frostlink/backend';
 import {
   HOME_ALERT_RADIUS_M,
   type Me,
+  type PhotoLink,
   type VolunteerDetail,
   type VolunteerList,
 } from '@frostlink/shared';
@@ -54,7 +55,7 @@ const volunteer1Me = await volunteer1.get<Me>('/me');
 const application = {
   fullName: 'Priya Test',
   displayName: 'Priya',
-  photoKey: 'profile/test-priya.jpg',
+  photoKey: `profile/${reporterId}/test-priya.jpg`,
   organisation: 'Test college',
   areaId: PILOT_AREA.areaId,
   helpOffered: ['BLANKETS', 'FOOD'],
@@ -64,7 +65,11 @@ const application = {
 };
 check(
   'ALREADY_APPLIED for a second application',
-  await applicant.post('/volunteer-applications', { ...application, displayName: 'Nikhil' }),
+  await applicant.post('/volunteer-applications', {
+    ...application,
+    displayName: 'Nikhil',
+    photoKey: `profile/${(await applicant.get<Me>('/me')).body.userId}/nikhil.jpg`,
+  }),
   409,
 );
 const applied = await reporter.post<Me>('/volunteer-applications', application);
@@ -255,6 +260,35 @@ check(
 check(
   'a write without an Idempotency-Key is refused',
   await reporter.request('PUT', '/me', { displayName: 'No key' }, null),
+  400,
+);
+
+// ---- Profile photo upload (design §6.12)
+const link = await reporter.post<PhotoLink>('/photo-links', { kind: 'PROFILE' });
+check(
+  'POST /photo-links gives an upload link under the caller',
+  link,
+  200,
+  link.body.key.startsWith(`profile/${reporterId}/`),
+);
+// The smallest valid JPEG: SOI + EOI markers.
+const tinyJpeg = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' });
+const uploadForm = new FormData();
+for (const [name, value] of Object.entries(link.body.fields)) uploadForm.append(name, value);
+uploadForm.append('file', tinyJpeg);
+const uploaded = await fetch(link.body.url, { method: 'POST', body: uploadForm });
+check(
+  'the photo uploads to S3 with that link',
+  { status: uploaded.status, body: null, headers: uploaded.headers },
+  204,
+);
+const tooBig = new FormData();
+for (const [name, value] of Object.entries(link.body.fields)) tooBig.append(name, value);
+tooBig.append('file', new Blob([new Uint8Array(link.body.maxBytes + 1)], { type: 'image/jpeg' }));
+const refused = await fetch(link.body.url, { method: 'POST', body: tooBig });
+check(
+  'S3 refuses a photo over the size limit',
+  { status: refused.status, body: null, headers: refused.headers },
   400,
 );
 

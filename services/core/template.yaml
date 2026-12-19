@@ -19,7 +19,7 @@ Parameters:
   WebAppOrigin:
     Type: String
     Default: http://localhost:5173
-    Description: Origin of the web app, for CORS later (Amplify URL in prod)
+    Description: Extra origin CORS allows, e.g. the local dev server (the Amplify domain is always allowed)
 
 Conditions:
   IsDev: !Equals [!Ref Stage, dev]
@@ -35,6 +35,7 @@ Globals:
       Variables:
         STAGE: !Ref Stage
         IDEMPOTENCY_TABLE: !Ref IdempotencyTable
+        PHOTOS_BUCKET: !Ref PhotosBucket
         POWERTOOLS_SERVICE_NAME: frostlink-core
         NODE_OPTIONS: --enable-source-maps
 
@@ -207,6 +208,107 @@ Resources:
               - dynamodb:DeleteItem
             Resource: !GetAtt IdempotencyTable.Arn
 
+  # ---------------------------------------------------------------- Web app hosting (P1 for P4)
+
+  # The PWA (apps/web). Deployed by scripts/deploy-web.ts as a zip: no Git connection or token.
+  WebApp:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: !Sub frostlink-${Stage}
+      Description: FrostLink web app (apps/web)
+      Platform: WEB
+      CustomRules:
+        # Single-page app: every path without a file extension serves index.html.
+        - Source: '</^[^.]+$|\.(?!(css|gif|ico|jpg|js|mjs|png|txt|svg|woff|woff2|ttf|map|json|webmanifest|pbf)$)([^.]+$)/>'
+          Target: /index.html
+          Status: '200'
+
+  WebAppBranch:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt WebApp.AppId
+      BranchName: !Ref Stage
+      Stage: !If [IsDev, DEVELOPMENT, PRODUCTION]
+
+  # ---------------------------------------------------------------- Map tiles (P1, design §2: Amazon Location)
+
+  # A browser API key that can only fetch map tiles, and only from the web app's own pages.
+  # The key is public by nature (it ships in the page); the referrer and action limits are
+  # the protection. scripts/web-env.ts reads its value with location:DescribeKey.
+  MapKey:
+    Type: AWS::Location::APIKey
+    Properties:
+      KeyName: !Sub frostlink-${Stage}-web-map
+      Description: Map tiles for the FrostLink web app
+      NoExpiry: true
+      Restrictions:
+        AllowActions:
+          - geo-maps:GetTile
+          - geo-maps:GetStaticMap
+        AllowResources:
+          - !Sub arn:${AWS::Partition}:geo-maps:${AWS::Region}::provider/default
+        AllowReferers:
+          - !Sub https://${Stage}.${WebApp.DefaultDomain}/*
+          - !If [IsDev, 'http://localhost:5173/*', !Ref AWS::NoValue]
+
+  # ---------------------------------------------------------------- Photos (P1: profile; P2: incidents)
+
+  # Private bucket; only presigned POST (upload) and GET (5 min) links reach it (design §6.12).
+  PhotosBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub frostlink-${Stage}-photos-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins:
+              - !Ref WebAppOrigin
+              - !Sub https://${Stage}.${WebApp.DefaultDomain}
+            AllowedMethods: [POST, GET]
+            AllowedHeaders: ['*']
+            MaxAge: 600
+
+  PhotosBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref PhotosBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: HttpsOnly
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt PhotosBucket.Arn
+              - !Sub '${PhotosBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+
+  # Managers' list and detail sign 5-minute view links for applicants' profile photos (TRU-7).
+  ProfilePhotosReadPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Sign view links for profile photos
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: s3:GetObject
+            Resource: !Sub '${PhotosBucket.Arn}/profile/*'
+
   # ---------------------------------------------------------------- HTTP API (P1)
 
   # Every route needs a Cognito ID token; the JWT authorizer checks signature, expiry and audience.
@@ -227,7 +329,9 @@ Resources:
                 - [!Ref WebClient, !Ref TestClient]
                 - [!Ref WebClient]
       CorsConfiguration:
-        AllowOrigins: [!Ref WebAppOrigin]
+        AllowOrigins:
+          - !Ref WebAppOrigin
+          - !Sub https://${Stage}.${WebApp.DefaultDomain}
         AllowHeaders: [authorization, content-type, idempotency-key]
         AllowMethods: [GET, POST, PUT, OPTIONS]
         ExposeHeaders: [idempotent-replayed, x-warning]
@@ -331,6 +435,7 @@ Resources:
           USERS_TABLE: !Ref UsersTable
       Policies:
         - !Ref UsersAccessPolicy
+        - !Ref ProfilePhotosReadPolicy
       Events:
         ManagerVolunteersRoute:
           Type: HttpApi
@@ -351,6 +456,7 @@ Resources:
           USERS_TABLE: !Ref UsersTable
       Policies:
         - !Ref UsersAccessPolicy
+        - !Ref ProfilePhotosReadPolicy
       Events:
         ManagerVolunteerRoute:
           Type: HttpApi
@@ -371,6 +477,7 @@ Resources:
           USERS_TABLE: !Ref UsersTable
       Policies:
         - !Ref UsersAccessPolicy
+        - !Ref ProfilePhotosReadPolicy
         - !Ref IdempotencyAccessPolicy
       Events:
         ManagerVolunteerDecisionRoute:
@@ -466,6 +573,51 @@ Resources:
       Type: String
       Value: !Ref TestClient
 
+  PhotoLinksFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-photo-links
+      Handler: index.handler
+      CodeUri: dist/photo-links/
+      Description: POST /photo-links (kind PROFILE)
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+      Policies:
+        - !Ref UsersAccessPolicy
+        - Statement:
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub '${PhotosBucket.Arn}/profile/*'
+      Events:
+        PhotoLinksRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /photo-links
+
+  WebAppIdParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /frostlink/${Stage}/web-app-id
+      Type: String
+      Value: !GetAtt WebApp.AppId
+
+  WebAppUrlParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /frostlink/${Stage}/web-app-url
+      Type: String
+      Value: !Sub https://${Stage}.${WebApp.DefaultDomain}
+
+  MapKeyNameParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /frostlink/${Stage}/map-key-name
+      Type: String
+      Value: !Sub frostlink-${Stage}-web-map
+
   CoreApiUrlParameter:
     Type: AWS::SSM::Parameter
     Properties:
@@ -481,6 +633,8 @@ Resources:
       Value: !Ref UsersTable
 
 Outputs:
+  WebAppUrl:
+    Value: !Sub https://${Stage}.${WebApp.DefaultDomain}
   CoreApiUrl:
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
   UserPoolId:

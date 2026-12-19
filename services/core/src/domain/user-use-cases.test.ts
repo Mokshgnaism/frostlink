@@ -1,5 +1,6 @@
 import {
   InMemoryAreaStore,
+  InMemoryPhotoStore,
   InMemoryUserStore,
   newUserRecord,
   type UserRecord,
@@ -12,6 +13,7 @@ import type {
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   changeManager,
+  createPhotoLink,
   decideVolunteer,
   getVolunteer,
   listAreas,
@@ -36,7 +38,7 @@ const MEMBER_ID = '00000000-0000-4000-8000-000000000005';
 const application: VolunteerApplicationRequest = {
   fullName: 'Test Volunteer',
   displayName: 'Ravi',
-  photoKey: 'profile/test.jpg',
+  photoKey: `profile/${VOLUNTEER_ID}/photo.jpg`,
   organisation: 'Test College',
   areaId: AREA,
   helpOffered: ['BLANKETS', 'FOOD'],
@@ -89,7 +91,7 @@ beforeEach(() => {
     },
   ]);
   users = new InMemoryUserStore(areas);
-  ports = { users, areas };
+  ports = { users, areas, photos: new InMemoryPhotoStore() };
   addUser(ADMIN_ID, { role: 'ADMIN', displayName: 'Admin', managerGroup: 'FrostLink pilot' });
   addUser(MANAGER_ID, {
     role: 'MANAGER',
@@ -119,6 +121,30 @@ describe('volunteer applications', () => {
     await expect(
       submitVolunteerApplication(ports, await fresh(VOLUNTEER_ID), application, NOW),
     ).rejects.toMatchObject({ code: 'ALREADY_APPLIED', details: { current: 'APPLICANT' } });
+  });
+
+  it('refuses a photo that another user uploaded', async () => {
+    await expect(
+      submitVolunteerApplication(
+        ports,
+        await fresh(VOLUNTEER_ID),
+        { ...application, photoKey: `profile/${MEMBER_ID}/photo.jpg` },
+        NOW,
+      ),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED', field: 'body.photoKey' });
+  });
+
+  it('gives an upload link under the caller, which their application accepts', async () => {
+    const link = await createPhotoLink(ports, await fresh(VOLUNTEER_ID), { kind: 'PROFILE' }, NOW);
+    expect(link.key.startsWith(`profile/${VOLUNTEER_ID}/`)).toBe(true);
+    expect(link.maxBytes).toBe(2 * 1024 * 1024);
+    const me = await submitVolunteerApplication(
+      ports,
+      await fresh(VOLUNTEER_ID),
+      { ...application, photoKey: link.key },
+      NOW,
+    );
+    expect(me.volunteer?.status).toBe('APPLICANT');
   });
 
   it('refuses an unknown area with AREA_NOT_FOUND', async () => {
@@ -156,6 +182,8 @@ describe('manager decisions', () => {
     });
     expect(detail.decisions[0]).toMatchObject({ action: 'APPROVE', reason: approve.reason });
     expect(detail.application).not.toHaveProperty('photoKey');
+    // TRU-7: the manager sees the face through a short-lived link, never the raw key.
+    expect(detail.photoUrl).toBe(`https://photos.test/view/profile/${VOLUNTEER_ID}/photo.jpg`);
   });
 
   it('TRU-2: a manager cannot decide about themselves', async () => {
