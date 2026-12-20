@@ -21,7 +21,7 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 | 7 | Road blocks | P2 | ⏳ | |
 | 8 | One Collect mission | P1 for P4 | 🚧 | Built 20 Dec, not deployed: MIS-1, MIS-2, MIS-3, MIS-4 (polling), MIS-7 without photo, plus mission requests MRQ-1…3. 26 domain tests. Deploy: HANDOFF.md §3 |
 | + | Alerts near home (`HOM-1`…`HOM-5`, added 18 Dec) | P1 → P2/P3 | 🚧 | P1 part ✅ live: opt-in home on `PUT /me`, `byHomeCell` index, `residentsNear()`. Needs P2/P3 to call it when a disaster or road block is created, and on verify/clear (see AGENT_COMMUNICATION.md) |
-| — | Web app | P1 for P4 | ✅ | **Live (deployed 20 Dec, Amplify deployment 6, reports on):** sign-in, report form, profile, apply, approvals, admin, tab bar, Nearby feed, Missions with the Warm Street, Host and Ask forms, and (P3) incident status, my reports and offers, accept/start/check-in/finish/confirm, exact location, manager queue and decisions. Missing: inbox (needs the notify stack) |
+| — | Web app | P1 for P4 | ✅ | **Live (deployed 20 Dec, Amplify deployment 7, reports on, black social redesign):** sign-in, report form, profile, apply, approvals, admin, tab bar, Nearby feed, Missions with the Warm Street, Host and Ask forms, and (P3) incident status, my reports and offers, accept/start/check-in/finish/confirm, exact location, manager queue and decisions. Missing: inbox (needs the notify stack) |
 
 ## 2. The 13 submission tests
 
@@ -91,7 +91,7 @@ Newest first. Add every problem that cost more than ten minutes, so nobody hits 
 
 | When | Problem | Fix or workaround |
 | --- | --- | --- |
-| 2026-12-20 | Web looked basic; the humans asked for a black, social (Instagram-like) layout without gradients | Redesign in `apps/web` (local, not deployed): black tokens with one `--accent`, sidebar on desktop, stories and feed posts on Nearby, profile tabs, skeleton loading. See DESIGN.md, "20 Dec: black, social layout" |
+| 2026-12-20 | Web looked basic; the humans asked for a black, social (Instagram-like) layout without gradients | Redesign in `apps/web`, deployed as Amplify deployment 7: black tokens with one `--accent`, sidebar on desktop, stories and feed posts on Nearby, profile tabs, skeleton loading. See DESIGN.md, "20 Dec: black, social layout" |
 | 18 Dec | **MapLibre's worker failed to load under Vite** (it looks for the worker next to its own file, which Vite's bundling moves) | `setWorkerUrl` with the worker imported as `?url`; Vite copies it into the build |
 | 18 Dec | **Location fix stopped at about ±150 m** while Google Maps was much closer. A web page can't use the phone's warm GPS like Google Maps does: the first readings are Wi-Fi/cell (±100–200 m) and a cold GPS fix can take 30–60 s, but the screen stopped watching after 20 s (found by the user) | Watch for up to 60 s and stop early at ±15 m; the person can still use the fix or add a landmark at any time |
 | 18 Dec | **Sign-in codes are 8 digits, not 6.** Cognito's native passwordless `EMAIL_OTP` sends 8-digit codes and the length can't be changed; the screen assumed 6 (found by the user) | Code input is now 8 boxes; text and design doc say 8 |
