@@ -6,3 +6,4 @@ export * from './reports.ts';
 export * from './photos.ts';
 export * from './ids.ts';
 export * from './missions.ts';
+export * from './incidents.ts';
