@@ -215,6 +215,15 @@
     "accountTitle": "Signed in",
     "manageMissions": "Host and review missions"
   },
+  "profile": {
+    "reports": "reports",
+    "open": "open now",
+    "jobsDone": "jobs done",
+    "activity": "Activity",
+    "settings": "Settings",
+    "noReportsTitle": "Nothing reported yet",
+    "noReportsBody": "When you ask for help or report a road block, it shows up here so you can follow it."
+  },
   "volunteer": {
     "notApplied": "Apply to help",
     "notAppliedHint": "A manager meets you and checks your ID before you get any requests.",
@@ -599,7 +608,23 @@
     "nearby": "Nearby",
     "missions": "Missions",
     "help": "Help someone",
-    "me": "Me"
+    "me": "Me",
+    "requests": "Requests",
+    "queue": "Queue",
+    "open": "Open menu",
+    "close": "Close menu",
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar"
+  },
+  "feed": {
+    "storiesLabel": "Happening now",
+    "storyReport": "Ask for help",
+    "hosted": "Hosting a {{type}}, {{ago}}",
+    "join": "Join in",
+    "pledge": "Pledge",
+    "all": "All",
+    "asks": "Requests",
+    "allMissions": "See every mission"
   },
   "nearby": {
     "title": "Nearby",

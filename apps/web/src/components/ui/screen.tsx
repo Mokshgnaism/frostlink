@@ -1,10 +1,14 @@
-// Every screen: a slim top bar, one column of content, and a dock holding the one primary
-// action within thumb reach (DESIGN.md, layout).
+// Every signed-in screen (DESIGN.md, layout): the sidebar (folding on laptops, a drawer on
+// phones), content across the full width (forms keep a readable measure, aligned left), an
+// optional right column on wide screens, and on phones the tab bar or a dock with the one
+// primary action within thumb reach.
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { BackIcon, PersonIcon, WindowMark } from './icons.tsx';
-import { TabBar } from './tab-bar.tsx';
+import { PageSkeleton } from './skeleton.tsx';
+import { useSidebar } from '../../lib/sidebar.ts';
+import { MenuButton, SideNav, TabBar } from './tab-bar.tsx';
 
 export function Screen({
   title,
@@ -13,6 +17,7 @@ export function Screen({
   wide = false,
   tabs = false,
   actions,
+  aside,
   children,
 }: {
   /** Shown as the screen's heading; omit on Home, where the mark stands in. */
@@ -21,23 +26,34 @@ export function Screen({
   back?: string | (() => void);
   dock?: ReactNode;
   wide?: boolean;
-  /** Top-level screens (Nearby, Missions, Me) show the tab bar instead of a dock. */
+  /** Top-level screens (Nearby, Missions, Requests, Me) show the tab bar on phones. */
   tabs?: boolean;
   /** Extra controls at the right of the top bar. */
   actions?: ReactNode;
+  /** A right-hand column, beside the content on wide screens (xl) and hidden below. */
+  aside?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const width = wide ? 'max-w-5xl' : 'max-w-md';
+  const { open } = useSidebar();
+  // Feeds and lists use the whole width; forms keep a readable measure, aligned left.
+  const measure = wide || tabs ? '' : 'max-w-2xl';
+  const offset = open ? 'md:pl-64' : 'md:pl-[4.5rem]';
+  const dockOffset = open ? 'md:left-64' : 'md:left-[4.5rem]';
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-20 border-b border-mist/60 bg-night/95 backdrop-blur-sm">
-        <div className={`mx-auto flex h-14 items-center gap-2 px-3 ${width}`}>
+    <div className={`content-offset flex min-h-dvh flex-col ${offset}`}>
+      <SideNav />
+      {/* On phones the bar always shows (menu, name); from md up only when it has a job. */}
+      <header
+        className={`sticky top-0 z-20 border-b border-mist bg-night ${back || actions ? '' : 'md:hidden'}`}
+      >
+        <div className="flex h-14 items-center gap-1 px-2 md:px-6">
+          {back ? null : <MenuButton className="md:hidden" />}
           {typeof back === 'function' ? (
             <button
               type="button"
               onClick={back}
-              className="-ml-1 grid size-12 place-items-center rounded-field hover:bg-fog"
+              className="grid size-12 place-items-center rounded-field hover:bg-fog"
               aria-label={t('app.back')}
             >
               <BackIcon />
@@ -45,7 +61,7 @@ export function Screen({
           ) : back ? (
             <Link
               to={back}
-              className="-ml-1 grid size-12 place-items-center rounded-field hover:bg-fog"
+              className="grid size-12 place-items-center rounded-field hover:bg-fog"
               aria-label={t('app.back')}
             >
               <BackIcon />
@@ -53,10 +69,10 @@ export function Screen({
           ) : (
             <Link
               to="/"
-              className="flex items-center gap-2 rounded-field pr-2"
+              className="flex items-center gap-2 rounded-field pr-2 md:hidden"
               aria-label={t('app.name')}
             >
-              <WindowMark size={32} />
+              <WindowMark size={30} />
               <span className="sign text-lg">{t('app.name')}</span>
             </Link>
           )}
@@ -65,7 +81,7 @@ export function Screen({
           {tabs ? null : (
             <Link
               to="/me"
-              className="grid size-12 place-items-center rounded-field text-haze hover:bg-fog hover:text-frost"
+              className="grid size-12 place-items-center rounded-field text-haze hover:bg-fog hover:text-frost md:hidden"
               aria-label={t('app.account')}
             >
               <PersonIcon />
@@ -74,18 +90,29 @@ export function Screen({
         </div>
       </header>
 
-      <main
-        className={`mx-auto w-full flex-1 px-4 pt-6 ${dock || tabs ? 'pb-32' : 'pb-12'} ${width}`}
+      <div
+        className={`grid w-full flex-1 gap-10 px-4 pt-6 sm:px-6 lg:px-10 lg:pt-8 ${
+          dock || tabs ? 'pb-32 md:pb-12' : 'pb-12'
+        } ${aside ? 'xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_24rem]' : ''}`}
       >
-        {title ? <h1 className="sign mb-6 text-2xl">{title}</h1> : null}
-        {children}
-      </main>
+        <main className={`w-full min-w-0 ${measure}`}>
+          {title ? <h1 className="sign mb-6 text-2xl">{title}</h1> : null}
+          {children}
+        </main>
+        {aside ? (
+          <aside className="sticky top-8 hidden h-fit border-l border-mist pl-10 xl:block">
+            {aside}
+          </aside>
+        ) : null}
+      </div>
 
       {tabs && !dock ? <TabBar /> : null}
       {dock ? (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-mist/60 bg-fog/95 backdrop-blur-sm">
+        <div
+          className={`content-offset fixed inset-x-0 bottom-0 z-20 border-t border-mist bg-night ${dockOffset}`}
+        >
           <div
-            className={`mx-auto px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${width}`}
+            className={`px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-10 ${measure ? 'max-w-3xl' : ''}`}
           >
             {dock}
           </div>
@@ -118,12 +145,7 @@ export function Notice({
   );
 }
 
+/** Skeleton shapes while a screen loads (one sweep, no spinner). */
 export function Loading() {
-  const { t } = useTranslation();
-  return (
-    <p role="status" className="flex items-center gap-3 py-10 text-haze">
-      <span className="size-3 animate-pulse rounded-sm bg-lamp motion-reduce:animate-none" />
-      {t('app.loading')}
-    </p>
-  );
+  return <PageSkeleton />;
 }

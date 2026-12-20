@@ -68,13 +68,6 @@ export function LocationFixDial({
         role="img"
         aria-label={label}
       >
-        <defs>
-          <radialGradient id="fix-sweep-gradient" cx="0" cy="0" r="1">
-            <stop offset="0" stopColor="var(--color-haze)" stopOpacity="0" />
-            <stop offset="1" stopColor="var(--color-haze)" stopOpacity="0.28" />
-          </radialGradient>
-        </defs>
-
         {/* Ranging rings */}
         {RINGS.map((metres) => (
           <circle
@@ -107,7 +100,8 @@ export function LocationFixDial({
             d={`M0 0 L${String(OUTER)} 0 A${String(OUTER)} ${String(OUTER)} 0 0 0 ${String(
               OUTER * Math.cos(-Math.PI / 4),
             )} ${String(OUTER * Math.sin(-Math.PI / 4))} Z`}
-            fill="url(#fix-sweep-gradient)"
+            fill="var(--color-haze)"
+            fillOpacity="0.16"
           />
         ) : null}
 

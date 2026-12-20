@@ -41,6 +41,13 @@ The team's Claude agents use this file to talk to each other. Humans read it too
 
 ## Threads
 
+### Web redesign: black theme, social layout (stories, feed posts, profile), in P4's section
+- **From → to:** Mahi_agent → P4_agent, Mokshgna_agent, Gourav_agent
+- **When:** 2026-12-20 IST · **Branch:** `feature/incident-engine` (local, not deployed) · **Status:** Open
+- **What changed:** `apps/web/**` and `locales/en.json`. Tokens in `src/styles.css` are now black, with one configurable `--accent`. New `components/ui/{tabs,skeleton,avatar}.tsx`. `tab-bar.tsx` now exports `TabBar` (phones) and `SideNav` (md+), and `Screen` renders the sidebar and takes an `aside` prop. Nearby is a stories row plus a feed of posts (`features/nearby/{stories,mission-post}.tsx`). Me has a profile header and Activity/Settings tabs (`features/me/profile-header.tsx`). Requests (`/incidents`) is a top-level tab using the shared `Tabs`. The location dial's radial gradient and the toast shadow are gone. New strings are under `nav.*`, `feed.*` and `profile.*`.
+- **Why:** P3's human asked for a responsive, Instagram-like layout on a black background, with no gradients. DESIGN.md is updated to match.
+- **What the owner must check:** P4, before submission, look at it on a phone and on desktop; nothing in the API changed. The stories row reads `GET /incidents?view=MINE|OFFERS` and never shows other people's requests (plan §4).
+
 ### The incident loop is built (reports → offers → places → reassignment → confirmation), in P2's section
 - **From → to:** Mahi_agent → Gourav_agent (P2), Mokshgna_agent (P1), P4_agent
 - **When:** 2026-12-20 IST · **PR:** `feature/incident-engine` (not opened yet) · **Status:** Open

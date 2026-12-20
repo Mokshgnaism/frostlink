@@ -11,6 +11,7 @@ import { Group, RowLink } from '../../components/ui/group.tsx';
 import { HomeIcon, ShieldIcon, WarningIcon } from '../../components/ui/icons.tsx';
 import { Loading, Notice, Screen } from '../../components/ui/screen.tsx';
 import { StatusBadge } from '../../components/ui/status.tsx';
+import { Tabs } from '../../components/ui/tabs.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
 import { errorKey } from '../../lib/api.ts';
 import { endSession } from '../../lib/auth.ts';
@@ -18,6 +19,7 @@ import { useMe, useUpdateMe } from '../../lib/queries.ts';
 import { formatDate, formatTime } from '../../lib/time.ts';
 import { useLocationFix } from '../../lib/use-location-fix.ts';
 import { LevelBadge, volunteerLevel } from '../volunteer/volunteer-status.tsx';
+import { ProfileActivity, ProfileHeader } from './profile-header.tsx';
 
 function Section({
   id,
@@ -346,15 +348,18 @@ export function ProfilePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const location = useLocation();
+  // Linked to #home or #volunteer from elsewhere: open Settings so the section is there.
+  const [tab, setTab] = useState<'ACTIVITY' | 'SETTINGS'>(location.hash ? 'SETTINGS' : 'ACTIVITY');
 
   // Jump to #home or #volunteer when linked from Home.
   useEffect(() => {
     if (!me.data || !location.hash) return;
+    setTab('SETTINGS');
     document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }, [me.data, location.hash]);
 
   return (
-    <Screen tabs title={t('me.title')}>
+    <Screen tabs>
       {me.isPending ? (
         <Loading />
       ) : me.error ? (
@@ -363,49 +368,67 @@ export function ProfilePage() {
         </Notice>
       ) : (
         <>
-          {me.data.role !== 'MEMBER' ? (
-            <div className="-mt-8 mb-2">
-              <Group title={t('home.manage')}>
-                <RowLink to="/manage/queue" icon={<ShieldIcon />} label={t('queue.title')} />
-                <RowLink
-                  to="/manage/volunteers"
-                  icon={<ShieldIcon />}
-                  label={t('home.reviewVolunteers')}
-                />
-                <RowLink to="/missions" icon={<ShieldIcon />} label={t('me.manageMissions')} />
-                {me.data.role === 'ADMIN' ? (
-                  <RowLink to="/admin" icon={<ShieldIcon />} label={t('home.managers')} />
-                ) : null}
+          <ProfileHeader me={me.data} />
+          <div className="mt-8 mb-6">
+            <Tabs
+              label={t('me.title')}
+              value={tab}
+              onChange={setTab}
+              items={[
+                { value: 'ACTIVITY', label: t('profile.activity') },
+                { value: 'SETTINGS', label: t('profile.settings') },
+              ]}
+            />
+          </div>
+          {tab === 'ACTIVITY' ? (
+            <ProfileActivity />
+          ) : (
+            <div className="max-w-2xl">
+              {me.data.role !== 'MEMBER' ? (
+                <div className="mb-2">
+                  <Group title={t('home.manage')}>
+                    <RowLink to="/manage/queue" icon={<ShieldIcon />} label={t('queue.title')} />
+                    <RowLink
+                      to="/manage/volunteers"
+                      icon={<ShieldIcon />}
+                      label={t('home.reviewVolunteers')}
+                    />
+                    <RowLink to="/missions" icon={<ShieldIcon />} label={t('me.manageMissions')} />
+                    {me.data.role === 'ADMIN' ? (
+                      <RowLink to="/admin" icon={<ShieldIcon />} label={t('home.managers')} />
+                    ) : null}
+                  </Group>
+                </div>
+              ) : null}
+              <Group>
+                <RowLink to="/incidents" icon={<HomeIcon />} label={t('incidents.title')} />
               </Group>
+              <Section>
+                <NameSection me={me.data} />
+              </Section>
+              <Section id="home" title={t('me.homeTitle')}>
+                <HomeSection me={me.data} />
+              </Section>
+              <Section id="volunteer" title={t('home.volunteer')}>
+                <VolunteerSection me={me.data} />
+              </Section>
+              <Section title={t('me.accountTitle')}>
+                <p>{t('me.email', { email: me.data.email })}</p>
+                <p className="mt-1 text-haze">{t(`me.role.${me.data.role}`)}</p>
+                <Button
+                  className="mt-4"
+                  onClick={() => {
+                    void endSession().then(async () => {
+                      queryClient.clear();
+                      await navigate('/sign-in', { replace: true });
+                    });
+                  }}
+                >
+                  {t('app.signOut')}
+                </Button>
+              </Section>
             </div>
-          ) : null}
-          <Group>
-            <RowLink to="/incidents" icon={<HomeIcon />} label={t('incidents.title')} />
-          </Group>
-          <Section>
-            <NameSection me={me.data} />
-          </Section>
-          <Section id="home" title={t('me.homeTitle')}>
-            <HomeSection me={me.data} />
-          </Section>
-          <Section id="volunteer" title={t('home.volunteer')}>
-            <VolunteerSection me={me.data} />
-          </Section>
-          <Section title={t('me.accountTitle')}>
-            <p>{t('me.email', { email: me.data.email })}</p>
-            <p className="mt-1 text-haze">{t(`me.role.${me.data.role}`)}</p>
-            <Button
-              className="mt-4"
-              onClick={() => {
-                void endSession().then(async () => {
-                  queryClient.clear();
-                  await navigate('/sign-in', { replace: true });
-                });
-              }}
-            >
-              {t('app.signOut')}
-            </Button>
-          </Section>
+          )}
         </>
       )}
     </Screen>

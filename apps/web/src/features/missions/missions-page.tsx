@@ -3,7 +3,8 @@
 import { useTranslation } from 'react-i18next';
 import { ButtonLink } from '../../components/ui/button.tsx';
 import { WarningIcon } from '../../components/ui/icons.tsx';
-import { Loading, Notice, Screen } from '../../components/ui/screen.tsx';
+import { Notice, Screen } from '../../components/ui/screen.tsx';
+import { ListSkeleton } from '../../components/ui/skeleton.tsx';
 import { errorKey } from '../../lib/api.ts';
 import { useCurrentArea } from '../../lib/area.ts';
 import { useMissionAsks, useMissions } from '../../lib/mission-queries.ts';
@@ -26,7 +27,9 @@ function Section({
     <section className="mt-9">
       <h2 className="sign text-xl">{title}</h2>
       {children.length > 0 ? (
-        <div className="mt-2 divide-y divide-mist/70 border-t border-mist/70">{children}</div>
+        <div className="mt-2 grid gap-x-10 border-t border-mist/70 lg:grid-cols-2 2xl:grid-cols-3 [&>*]:border-b [&>*]:border-mist/70">
+          {children}
+        </div>
       ) : (
         <p className="mt-2 text-haze">{empty}</p>
       )}
@@ -69,7 +72,7 @@ export function MissionsPage() {
         ) : null}
         <ButtonLink to="/missions/ask">{t('asks.askCta')}</ButtonLink>
       </div>
-      <p className="mt-3 text-sm text-haze">
+      <p className="mt-3 max-w-2xl text-sm text-haze">
         {canHost ? t('missions.hostHint') : t('asks.askHint')}
       </p>
 
@@ -80,7 +83,7 @@ export function MissionsPage() {
           </Notice>
         </div>
       ) : missions.isPending || asks.isPending ? (
-        <Loading />
+        <ListSkeleton rows={4} />
       ) : (
         <>
           <Section title={t('missions.upcoming')} empty={t('missions.upcomingEmpty')}>

@@ -6,7 +6,9 @@ import { Link, useSearchParams } from 'react-router';
 import { TypeSign } from '../../components/report-plate.tsx';
 import { ButtonLink } from '../../components/ui/button.tsx';
 import { ChevronIcon, WarningIcon } from '../../components/ui/icons.tsx';
-import { Loading, Notice, Screen } from '../../components/ui/screen.tsx';
+import { Notice, Screen } from '../../components/ui/screen.tsx';
+import { ListSkeleton } from '../../components/ui/skeleton.tsx';
+import { Tabs } from '../../components/ui/tabs.tsx';
 import { errorKey } from '../../lib/api.ts';
 import { useIncidents, type IncidentListView } from '../../lib/incident-queries.ts';
 import { useMe } from '../../lib/queries.ts';
@@ -56,30 +58,22 @@ export function IncidentsPage() {
   const list = useIncidents(view, !me.isPending);
 
   return (
-    <Screen back="/me" title={t('incidents.title')}>
+    <Screen tabs title={t('incidents.title')}>
       {views.length > 1 ? (
-        <div role="tablist" className="mb-5 flex gap-2">
-          {views.map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="tab"
-              aria-selected={option === view}
-              onClick={() => {
-                setParams({ view: option }, { replace: true });
-              }}
-              className={`min-h-12 rounded-field px-4 font-semibold ${
-                option === view ? 'bg-mist text-frost' : 'text-haze hover:bg-fog'
-              }`}
-            >
-              {t(`incidents.view.${option}`)}
-            </button>
-          ))}
+        <div className="mb-5">
+          <Tabs
+            label={t('incidents.title')}
+            value={view}
+            onChange={(option) => {
+              setParams({ view: option }, { replace: true });
+            }}
+            items={views.map((option) => ({ value: option, label: t(`incidents.view.${option}`) }))}
+          />
         </div>
       ) : null}
 
       {list.isPending ? (
-        <Loading />
+        <ListSkeleton />
       ) : list.error ? (
         <Notice tone="danger" icon={<WarningIcon />}>
           {t(errorKey(list.error))}

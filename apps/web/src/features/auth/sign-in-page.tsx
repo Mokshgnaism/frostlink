@@ -7,10 +7,10 @@ import { useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
 import { Button, TextButton } from '../../components/ui/button.tsx';
 import { FieldError, TextField } from '../../components/ui/fields.tsx';
-import { WindowMark } from '../../components/ui/icons.tsx';
 import { confirmCode, sendCode, signInErrorKey } from '../../lib/auth.ts';
 import { sessionKey } from '../../lib/session.ts';
-import { Street } from './street.tsx';
+import { MarkIntro } from './mark-intro.tsx';
+import { Snowfall } from './snowfall.tsx';
 
 const RESEND_SECONDS = 60;
 const CODE_LENGTH = 8;
@@ -153,90 +153,90 @@ export function SignInPage() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <div className="mx-auto w-full max-w-md px-4 pt-[max(2.5rem,env(safe-area-inset-top))]">
-        <div className="flex items-center gap-2.5">
-          <WindowMark size={36} />
-          <span className="sign text-xl">{t('app.name')}</span>
+    <div className="relative flex min-h-dvh flex-col">
+      <Snowfall />
+      <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 pt-[max(2.5rem,env(safe-area-inset-top))] pb-10">
+        <div className="flex flex-col items-center text-center">
+          <MarkIntro size={76} />
+          <span className="sign intro-rise mt-3 text-2xl [animation-delay:200ms]">
+            {t('app.name')}
+          </span>
+          <p className="intro-rise mt-2 text-lg text-haze [animation-delay:320ms]">
+            {t('app.tagline')}
+          </p>
         </div>
-      </div>
 
-      <div className="mx-auto mt-6 w-full max-w-2xl">
-        <Street />
-      </div>
-
-      <main className="mx-auto w-full max-w-md flex-1 px-4 pt-8 pb-10">
-        <p className="text-lg text-frost">{t('app.tagline')}</p>
-
-        {step === 'email' ? (
-          <form className="mt-8 space-y-6" onSubmit={(event) => void onEmail(event)} noValidate>
-            <TextField
-              label={t('signIn.emailLabel')}
-              hint={t('signIn.emailHint')}
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={email}
-              onChange={(event) => {
-                setEmail(event.target.value);
-                setError(null);
-              }}
-              error={error ?? undefined}
-            />
-            <Button type="submit" variant="lit" wide disabled={busy}>
-              {busy ? t('signIn.sending') : t('signIn.sendCode')}
-            </Button>
-          </form>
-        ) : (
-          <form className="mt-8" onSubmit={(event) => void onCode(event)} noValidate>
-            <h1 className="sign text-xl">{t('signIn.codeTitle')}</h1>
-            <p className="mt-2 text-haze">{t('signIn.codeSentTo', { email: email.trim() })}</p>
-            <div className="mt-6">
-              <CodeInput
-                value={code}
-                onChange={(value) => {
-                  setCode(value);
+        <div className="intro-rise [animation-delay:440ms]">
+          {step === 'email' ? (
+            <form className="mt-8 space-y-6" onSubmit={(event) => void onEmail(event)} noValidate>
+              <TextField
+                label={t('signIn.emailLabel')}
+                hint={t('signIn.emailHint')}
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
                   setError(null);
                 }}
-                invalid={Boolean(error)}
-                {...(error ? { describedBy: 'code-error' } : {})}
+                error={error ?? undefined}
               />
-              <FieldError id="code-error" message={error ?? undefined} />
-            </div>
-            <Button
-              type="submit"
-              variant="lit"
-              wide
-              className="mt-6"
-              disabled={busy || code.length !== CODE_LENGTH}
-            >
-              {busy ? t('signIn.verifying') : t('signIn.verify')}
-            </Button>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-              <TextButton
-                disabled={countdown.seconds > 0 || busy}
-                onClick={() => void requestCode()}
-                aria-live="polite"
+              <Button type="submit" variant="lit" wide disabled={busy}>
+                {busy ? t('signIn.sending') : t('signIn.sendCode')}
+              </Button>
+            </form>
+          ) : (
+            <form className="mt-8" onSubmit={(event) => void onCode(event)} noValidate>
+              <h1 className="sign text-xl">{t('signIn.codeTitle')}</h1>
+              <p className="mt-2 text-haze">{t('signIn.codeSentTo', { email: email.trim() })}</p>
+              <div className="mt-6">
+                <CodeInput
+                  value={code}
+                  onChange={(value) => {
+                    setCode(value);
+                    setError(null);
+                  }}
+                  invalid={Boolean(error)}
+                  {...(error ? { describedBy: 'code-error' } : {})}
+                />
+                <FieldError id="code-error" message={error ?? undefined} />
+              </div>
+              <Button
+                type="submit"
+                variant="lit"
+                wide
+                className="mt-6"
+                disabled={busy || code.length !== CODE_LENGTH}
               >
-                {countdown.seconds > 0
-                  ? t('signIn.resendIn', { seconds: countdown.seconds })
-                  : t('signIn.resend')}
-              </TextButton>
-              <TextButton
-                onClick={() => {
-                  setStep('email');
-                  setError(null);
-                }}
-              >
-                {t('signIn.changeEmail')}
-              </TextButton>
-            </div>
-          </form>
-        )}
+                {busy ? t('signIn.verifying') : t('signIn.verify')}
+              </Button>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                <TextButton
+                  disabled={countdown.seconds > 0 || busy}
+                  onClick={() => void requestCode()}
+                  aria-live="polite"
+                >
+                  {countdown.seconds > 0
+                    ? t('signIn.resendIn', { seconds: countdown.seconds })
+                    : t('signIn.resend')}
+                </TextButton>
+                <TextButton
+                  onClick={() => {
+                    setStep('email');
+                    setError(null);
+                  }}
+                >
+                  {t('signIn.changeEmail')}
+                </TextButton>
+              </div>
+            </form>
+          )}
+        </div>
 
-        <p className="mt-12 text-sm text-haze">{t('app.notEmergency')}</p>
+        <p className="mt-12 text-center text-sm text-haze">{t('app.notEmergency')}</p>
       </main>
     </div>
   );
