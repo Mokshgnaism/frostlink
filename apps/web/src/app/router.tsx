@@ -7,7 +7,12 @@ import { Loading, Screen } from '../components/ui/screen.tsx';
 import { AdminPage } from '../features/admin/admin-page.tsx';
 import { IncidentPage } from '../features/incidents/incident-page.tsx';
 import { IncidentsPage } from '../features/incidents/incidents-page.tsx';
+import { GiftsPage } from '../features/gifts/gifts-page.tsx';
+import { GiftsQueuePage } from '../features/manage/gifts-queue-page.tsx';
+import { PayoutsPage } from '../features/manage/payouts-page.tsx';
+import { ProofsPage } from '../features/manage/proofs-page.tsx';
 import { QueuePage } from '../features/manage/queue-page.tsx';
+import { WalletPage } from '../features/wallet/wallet-page.tsx';
 import { SignInPage } from '../features/auth/sign-in-page.tsx';
 import { VolunteerDetailPage } from '../features/manage/volunteer-detail-page.tsx';
 import { VolunteersPage } from '../features/manage/volunteers-page.tsx';
@@ -15,8 +20,11 @@ import { AskMissionPage } from '../features/missions/ask-mission-page.tsx';
 import { HostMissionPage } from '../features/missions/host-mission-page.tsx';
 import { MissionPage } from '../features/missions/mission-page.tsx';
 import { MissionsPage } from '../features/missions/missions-page.tsx';
-import { NearbyPage } from '../features/nearby/nearby-page.tsx';
+import { HelpCategoryPage } from '../features/home/help-category-page.tsx';
+import { HomePage } from '../features/home/home-page.tsx';
+import { DigiLockerReturnPage } from '../features/me/digilocker-return-page.tsx';
 import { ProfilePage } from '../features/me/profile-page.tsx';
+import { SettingsPage } from '../features/me/settings-page.tsx';
 import { ReportPage } from '../features/report/report-page.tsx';
 import { ApplyPage } from '../features/volunteer/apply-page.tsx';
 import { useSession } from '../lib/session.ts';
@@ -52,13 +60,16 @@ const guarded = (element: ReactNode) => <RequireSession>{element}</RequireSessio
 
 export const router = createBrowserRouter([
   { path: '/sign-in', element: <SignInPage /> },
-  { path: '/', element: guarded(<NearbyPage />) },
+  { path: '/', element: guarded(<HomePage />) },
+  { path: '/help/:category', element: guarded(<HelpCategoryPage />) },
   { path: '/missions', element: guarded(<MissionsPage />) },
   { path: '/missions/new', element: guarded(<HostMissionPage />) },
   { path: '/missions/ask', element: guarded(<AskMissionPage />) },
   { path: '/missions/:missionId', element: guarded(<MissionPage />) },
   { path: '/report', element: guarded(<ReportPage />) },
   { path: '/me', element: guarded(<ProfilePage />) },
+  { path: '/settings', element: guarded(<SettingsPage />) },
+  { path: '/verify/digilocker', element: guarded(<DigiLockerReturnPage />) },
   { path: '/volunteer/apply', element: guarded(<ApplyPage />) },
   { path: '/manage/volunteers', element: guarded(<VolunteersPage />) },
   { path: '/manage/volunteers/:userId', element: guarded(<VolunteerDetailPage />) },
@@ -66,5 +77,10 @@ export const router = createBrowserRouter([
   { path: '/incidents', element: guarded(<IncidentsPage />) },
   { path: '/incidents/:incidentId', element: guarded(<IncidentPage />) },
   { path: '/manage/queue', element: guarded(<QueuePage />) },
+  { path: '/gifts', element: guarded(<GiftsPage />) },
+  { path: '/manage/gifts', element: guarded(<GiftsQueuePage />) },
+  { path: '/wallet', element: guarded(<WalletPage />) },
+  { path: '/manage/videos', element: guarded(<ProofsPage />) },
+  { path: '/manage/payouts', element: guarded(<PayoutsPage />) },
   { path: '*', element: <NotFound /> },
 ]);

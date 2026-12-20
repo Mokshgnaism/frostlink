@@ -1,5 +1,6 @@
 // Icons drawn for FrostLink (DESIGN.md): 24 px grid, 2 px round strokes, no icon library.
 import type { ReactNode, SVGProps } from 'react';
+import { WINTER } from '../../theme.ts';
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
 
@@ -110,8 +111,30 @@ export const CameraIcon = (props: IconProps) => (
   </Stroke>
 );
 
-/** The lit window: the FrostLink mark. */
+/** The winter theme's mark: a light-blue snowflake, six arms with two branches each. */
+export function SnowflakeMark({ size = 28 }: { size?: number }) {
+  const arm = 'M32 32V6M32 14l-7-7M32 14l7-7M32 23l-6-5M32 23l6-5';
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <g
+        fill="none"
+        stroke="var(--color-sky)"
+        strokeWidth="3.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {[0, 60, 120, 180, 240, 300].map((angle) => (
+          <path key={angle} d={arm} transform={`rotate(${String(angle)} 32 32)`} />
+        ))}
+      </g>
+      <circle cx="32" cy="32" r="4" fill="var(--color-sky)" />
+    </svg>
+  );
+}
+
+/** The FrostLink mark: the snowflake in the winter theme, the lit window otherwise. */
 export function WindowMark({ size = 28 }: { size?: number }) {
+  if (WINTER) return <SnowflakeMark size={size} />;
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
       <path d="M10 56V26l22-17 22 17v30z" fill="var(--color-mist)" />
@@ -183,6 +206,98 @@ export const FireIcon = (props: IconProps) => (
 export const PlusIcon = (props: IconProps) => (
   <Stroke {...props}>
     <path d="M12 5v14M5 12h14" />
+  </Stroke>
+);
+
+/** Home categories (what you can give): blanket, sweater, hot bowl, auto-rickshaw. */
+export const BlanketIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <path d="M3 7.5c0-1.4 1.1-2.5 2.5-2.5h13c1.4 0 2.5 1.1 2.5 2.5V16H3z" />
+    <path d="M3 16c0 1.7 1.3 3 3 3h12c1.7 0 3-1.3 3-3" />
+    <path d="M7 9.5h10M7 12.5h7" />
+  </Stroke>
+);
+
+export const SweaterIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <path d="M9 3.5c.6 1.3 1.7 2 3 2s2.4-.7 3-2l4.5 2 1.5 6-3 1V20.5H6V12.5l-3-1 1.5-6z" />
+    <path d="M6 17h12" />
+  </Stroke>
+);
+
+export const BowlIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <path d="M3 12h18c0 4.4-3.6 8-8 8h-2c-4.4 0-8-3.6-8-8z" />
+    <path d="M9 3.5c-.8 1 .8 2 0 3.5M13 3.5c-.8 1 .8 2 0 3.5M17 3.5c-.8 1 .8 2 0 3.5" />
+  </Stroke>
+);
+
+export const RideIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <path d="M4 16V9.5C4 7 6 5 8.5 5H14l4 5.5h1.5c.8 0 1.5.7 1.5 1.5V16" />
+    <path d="M4 10.5h14" />
+    <circle cx="7.5" cy="17" r="2" />
+    <circle cx="17" cy="17" r="2" />
+    <path d="M9.5 17h5.5" />
+  </Stroke>
+);
+
+/** Sign out: a door with an arrow leaving it. */
+export const SignOutIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
+    <path d="M9 16l-4-4 4-4M5 12h11" />
+  </Stroke>
+);
+
+/** Settings: a gear. */
+export const GearIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+  </Stroke>
+);
+
+/** Wallet: a folded wallet with a clasp, for delivery fees and payouts. */
+export const WalletIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <path d="M4 7.5C4 6.1 5.1 5 6.5 5H18v3" />
+    <rect x="3.5" y="8" width="17" height="11" rx="2" />
+    <path d="M20.5 12h-4a1.5 1.5 0 0 0 0 3h4" />
+  </Stroke>
+);
+
+/** Gift: a wrapped box with a bow, for coins and gifts. */
+export const GiftIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <rect x="3.5" y="8.5" width="17" height="4" rx="1" />
+    <path d="M5 12.5V20h14v-7.5M12 8.5V20" />
+    <path d="M12 8.5C10.5 5 7 4.5 7 6.5S10 8.5 12 8.5ZM12 8.5c1.5-3.5 5-4 5-2s-3 2-5 2Z" />
+  </Stroke>
+);
+
+/** People: two heads, for the volunteers a manager reviews. */
+export const PeopleIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5" />
+    <circle cx="17" cy="9" r="2.5" />
+    <path d="M17 14.5c2.5 0 4.2 1.6 4.6 4.5" />
+  </Stroke>
+);
+
+/** Information: an i in a circle. */
+export const InfoIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5M12 8h.01" />
+  </Stroke>
+);
+
+/** Arrow pointing right, for the winter theme's main buttons. */
+export const ArrowRightIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <path d="M5 12h14M13 6l6 6-6 6" />
   </Stroke>
 );
 

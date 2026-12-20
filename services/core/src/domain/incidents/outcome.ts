@@ -7,6 +7,7 @@ import type {
   UserRecord,
 } from '@frostlink/backend';
 import {
+  COINS,
   CONFIRM_TIMEOUT_MINUTES,
   DomainError,
   scaledMs,
@@ -125,13 +126,24 @@ export async function confirmIncident(
     const reason = incident.type === 'HELP' ? 'REPORTER_CONFIRMED' : 'MANAGER_CONFIRMED';
     const actorRole = incident.type === 'HELP' ? 'REPORTER' : 'MANAGER';
     if (request.received) {
+      // The reporter's rating goes with the job (21 Dec). The delivery partner's fee and coins
+      // come later, when their delivery video is verified (domain/rewards.ts).
       const helpers = aggregate.places
         .filter((place) => place.state === 'FINISHED')
-        .map((place) => ({ userId: place.userId, op: 'CONFIRM_JOB' as const }));
+        .map((place) => ({
+          userId: place.userId,
+          op: 'CONFIRM_JOB' as const,
+          ...(request.rating !== undefined && incident.type === 'HELP'
+            ? { rating: request.rating }
+            : {}),
+        }));
       await ports.incidents.apply({
         expected: { state: incident.state, version: incident.version },
         next: { ...incident, state: 'RESOLVED', closedAt: nowIso, updatedAt: nowIso },
-        users: [{ userId: incident.reporterId, op: 'CLOSE_REPORT' }, ...helpers],
+        users: [
+          { userId: incident.reporterId, op: 'CLOSE_REPORT', coins: COINS.REPORT_RESOLVED },
+          ...helpers,
+        ],
         event: newEvent(incident, now, {
           type: 'INCIDENT_CONFIRMED',
           to: 'RESOLVED',

@@ -150,9 +150,15 @@ export class InMemoryIncidentStore implements IncidentStore, SecureLocationReade
           break;
         case 'CLOSE_REPORT':
           user.openReports -= 1;
+          user.coins += link.coins ?? 0;
           break;
         case 'CONFIRM_JOB':
           user.confirmedJobs += 1;
+          user.coins += link.coins ?? 0;
+          if (link.rating !== undefined) {
+            user.ratingSum += link.rating;
+            user.ratingCount += 1;
+          }
           break;
       }
       next.set(link.userId, user);

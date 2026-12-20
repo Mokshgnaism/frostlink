@@ -47,14 +47,21 @@ Globals:
 Resources:
   # ---------------------------------------------------------------- Sign-in (P1)
 
-  # Auto-confirms new users so they get exactly one code (OTP-1, OTP-5; design §6.11).
+  # New sign-ups confirm their email with Cognito's 6-digit code (OTP-1, revised 21 Dec).
   PreSignUpFunction:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub frostlink-${Stage}-pre-sign-up
       Handler: index.handler
       CodeUri: dist/pre-sign-up/ # built by `pnpm --filter @frostlink/core build`
-      Description: Cognito pre-sign-up trigger; auto-confirms and verifies email
+      Description: Cognito pre-sign-up trigger; new sign-ups confirm their email with a 6-digit code
+      # Phone numbers must be unique (21 Dec). The pool's ARN would make a circular reference
+      # (the pool points at this trigger), so the pools of this account and region are named.
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: cognito-idp:ListUsers
+              Resource: !Sub arn:${AWS::Partition}:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/*
       Events:
         CognitoPreSignUp:
           Type: Cognito
@@ -71,6 +78,10 @@ Resources:
       UsernameConfiguration:
         CaseSensitive: false
       AutoVerifiedAttributes: [email]
+      # (21 Dec) Changing the email from Profile keeps the old one for sign-in until the new one
+      # is confirmed with the code sent to it.
+      UserAttributeUpdateSettings:
+        AttributesRequireVerificationBeforeUpdate: [email]
       Schema:
         - Name: email
           AttributeDataType: String
@@ -105,13 +116,70 @@ Resources:
       UserPoolId: !Ref UserPool
       ManagedLoginVersion: 2
 
+  # FrostLink's own 6-digit sign-in code for "Forgot password" (21 Dec): Cognito's built-in
+  # email code is 8 digits. Define decides the next step, Create emails the code through SES,
+  # Verify checks it.
+  DefineAuthChallengeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-define-auth-challenge
+      Handler: index.handler
+      CodeUri: dist/define-auth-challenge/
+      Description: Cognito custom sign-in, step 1 (6-digit code, 3 tries)
+      Events:
+        CognitoDefine:
+          Type: Cognito
+          Properties:
+            UserPool: !Ref UserPool
+            Trigger: DefineAuthChallenge
+
+  CreateAuthChallengeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-create-auth-challenge
+      Handler: index.handler
+      CodeUri: dist/create-auth-challenge/
+      Description: Cognito custom sign-in, step 2 (emails the 6-digit code)
+      Environment:
+        Variables:
+          SES_FROM_EMAIL: !Ref SesFromEmail
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: ses:SendEmail
+              # The sender's identity, plus (while SES is in sandbox) the verified recipients'.
+              Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*
+      Events:
+        CognitoCreate:
+          Type: Cognito
+          Properties:
+            UserPool: !Ref UserPool
+            Trigger: CreateAuthChallenge
+
+  VerifyAuthChallengeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-verify-auth-challenge
+      Handler: index.handler
+      CodeUri: dist/verify-auth-challenge/
+      Description: Cognito custom sign-in, step 3 (checks the 6-digit code)
+      Events:
+        CognitoVerify:
+          Type: Cognito
+          Properties:
+            UserPool: !Ref UserPool
+            Trigger: VerifyAuthChallengeResponse
+
   WebClient:
     Type: AWS::Cognito::UserPoolClient
     Properties:
       ClientName: !Sub frostlink-${Stage}-web
       UserPoolId: !Ref UserPool
       GenerateSecret: false
-      ExplicitAuthFlows: [ALLOW_USER_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      # USER_AUTH: password (SRP) log-in and the 6-digit email check of a new account.
+      # CUSTOM_AUTH: FrostLink's 6-digit sign-in code for "Forgot password" (21 Dec).
+      ExplicitAuthFlows: [ALLOW_USER_AUTH, ALLOW_CUSTOM_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      AuthSessionValidity: 5 # minutes to enter a code
       PreventUserExistenceErrors: ENABLED # OTP-5
       EnableTokenRevocation: true
       AccessTokenValidity: 60
@@ -244,14 +312,21 @@ Resources:
     Type: AWS::Location::APIKey
     Properties:
       KeyName: !Sub frostlink-${Stage}-web-map
-      Description: Map tiles for the FrostLink web app
+      Description: Map tiles and locality lookup for the FrostLink web app
       NoExpiry: true
+      # Amazon Location refuses any change to a key used in the last 7 days without this.
+      # The key's value stays the same; only its allowed actions change.
+      ForceUpdate: true
       Restrictions:
         AllowActions:
           - geo-maps:GetTile
           - geo-maps:GetStaticMap
+          # Home shows the person's locality ("Saraidhela, Dhanbad") from a point rounded to
+          # about 100 m (added 21 Dec at the humans' request).
+          - geo-places:ReverseGeocode
         AllowResources:
           - !Sub arn:${AWS::Partition}:geo-maps:${AWS::Region}::provider/default
+          - !Sub arn:${AWS::Partition}:geo-places:${AWS::Region}::provider/default
         AllowReferers:
           - !Sub https://${Stage}.${WebApp.DefaultDomain}/*
           - !If [IsDev, 'http://localhost:5173/*', !Ref AWS::NoValue]
@@ -275,6 +350,14 @@ Resources:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault:
               SSEAlgorithm: AES256
+      # (21 Dec) Delivery videos under proofs/ are deleted as soon as they are checked; this rule
+      # removes anything left there after 2 days, in case a delete ever fails.
+      LifecycleConfiguration:
+        Rules:
+          - Id: DeliveryVideosAtMost2Days
+            Status: Enabled
+            Prefix: proofs/
+            ExpirationInDays: 2
       CorsConfiguration:
         CorsRules:
           - AllowedOrigins:
@@ -301,6 +384,18 @@ Resources:
             Condition:
               Bool:
                 aws:SecureTransport: false
+
+  # Delivery videos (21 Dec): upload links, 5-minute view links for managers, and deletion.
+  ProofVideosPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Upload, view and delete delivery videos (proofs/ only)
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: [s3:PutObject, s3:GetObject, s3:DeleteObject]
+            Resource: !Sub '${PhotosBucket.Arn}/proofs/*'
 
   # Managers' list and detail sign 5-minute view links for applicants' profile photos (TRU-7).
   ProfilePhotosReadPolicy:
@@ -378,6 +473,7 @@ Resources:
           USERS_TABLE: !Ref UsersTable
       Policies:
         - !Ref UsersAccessPolicy
+        - !Ref ProfilePhotosReadPolicy # show the profile photo (21 Dec)
       Events:
         MeRoute:
           Type: HttpApi
@@ -398,6 +494,7 @@ Resources:
           USERS_TABLE: !Ref UsersTable
       Policies:
         - !Ref UsersAccessPolicy
+        - !Ref ProfilePhotosReadPolicy # show the profile photo (21 Dec)
         - !Ref IdempotencyAccessPolicy
       Events:
         UpdateMeRoute:
@@ -406,6 +503,130 @@ Resources:
             ApiId: !Ref HttpApi
             Method: PUT
             Path: /me
+
+  # PUT /me/password (added 21 Dec): set a password within 15 minutes of signing in with the
+  # email code ("Forgot password", then "update now"). Only this function can set passwords.
+  # PUT /me/phone and PUT /me/email (21 Dec): change the login phone (one number per
+  # account), and copy a verified email change into the profile.
+  AccountFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-account
+      Handler: index.handler
+      CodeUri: dist/account/
+      Description: PUT /me/phone, PUT /me/email (21 Dec)
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+          USER_POOL_ID: !Ref UserPool
+      Policies:
+        - !Ref UsersAccessPolicy
+        - !Ref IdempotencyAccessPolicy
+        - !Ref ProfilePhotosReadPolicy
+        - Statement:
+            - Effect: Allow
+              Action: [cognito-idp:ListUsers, cognito-idp:AdminUpdateUserAttributes]
+              Resource: !GetAtt UserPool.Arn
+      Events:
+        SetPhone:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: PUT, Path: /me/phone }
+        SyncEmail:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: PUT, Path: /me/email }
+
+  # Account verification with a government ID through DigiLocker (21 Dec). Off until the
+  # digilocker-* settings exist in SSM (see packages/backend/src/identity/digilocker.ts).
+  IdentityFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-identity
+      Handler: index.handler
+      CodeUri: dist/identity/
+      Description: POST /me/identity/start and /complete (DigiLocker verification)
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+      Policies:
+        - !Ref UsersAccessPolicy
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:DeleteItem
+              Resource: !GetAtt UsersTable.Arn
+            - Effect: Allow
+              Action: ssm:GetParameters
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/frostlink/${Stage}/digilocker-client-id'
+                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/frostlink/${Stage}/digilocker-client-secret'
+                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/frostlink/${Stage}/digilocker-redirect-uri'
+                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/frostlink/${Stage}/digilocker-base-url'
+            - Effect: Allow
+              Action: kms:Decrypt
+              Resource: '*'
+              Condition:
+                StringEquals:
+                  kms:ViaService: !Sub 'ssm.${AWS::Region}.amazonaws.com'
+      Events:
+        IdentityStart:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: /me/identity/start }
+        IdentityComplete:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: /me/identity/complete }
+
+  # POST /auth/lookup (21 Dec): which account a phone number logs in to. Public (no sign-in yet),
+  # throttled by the API, and an unknown number gets a stand-in username, never "not found".
+  AccountLookupFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-account-lookup
+      Handler: index.handler
+      CodeUri: dist/account-lookup/
+      Description: POST /auth/lookup (log in with a phone number)
+      Environment:
+        Variables:
+          USER_POOL_ID: !Ref UserPool
+          LOOKUP_SECRET: !Ref AWS::StackId
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: cognito-idp:ListUsers
+              Resource: !GetAtt UserPool.Arn
+      Events:
+        AccountLookupRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /auth/lookup
+            Auth:
+              Authorizer: NONE
+
+  MePasswordFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-me-password
+      Handler: index.handler
+      CodeUri: dist/me-password/
+      Description: PUT /me/password (set a password after an email-code sign-in)
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+          USER_POOL_ID: !Ref UserPool
+      Policies:
+        - !Ref UsersAccessPolicy
+        - !Ref IdempotencyAccessPolicy
+        - Statement:
+            - Effect: Allow
+              Action: cognito-idp:AdminSetUserPassword
+              Resource: !GetAtt UserPool.Arn
+      Events:
+        MePasswordRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: PUT
+            Path: /me/password
 
   VolunteerApplicationsFunction:
     Type: AWS::Serverless::Function
@@ -842,6 +1063,7 @@ Resources:
         - !Ref UsersAccessPolicy
         - !Ref IncidentsWriteAccessPolicy
         - !Ref TimerStartPolicy
+        - !Ref ProofVideosPolicy # the 30-minute auto-approval deletes the video (21 Dec)
 
   ReportsFunction:
     Type: AWS::Serverless::Function
@@ -897,6 +1119,119 @@ Resources:
         GetIncident:
           Type: HttpApi
           Properties: { ApiId: !Ref HttpApi, Method: GET, Path: '/incidents/{incidentId}' }
+
+  # Home's numbers per role, helpers who pay, coins and gifts (added 21 Dec). Reads incidents,
+  # writes only FUNDING items there, and the coin fields and gift claims in Users.
+  RewardsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-rewards
+      Handler: index.handler
+      CodeUri: dist/rewards/
+      Description: Home numbers, payments, delivery videos, wallets, gifts (21 Dec)
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+          INCIDENTS_TABLE: !Ref IncidentsTable
+          EVENTS_TABLE: !Ref EventsTable
+          TIMER_STATE_MACHINE_ARN: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:frostlink-${Stage}-timers'
+          TIME_SCALE: !If [IsDev, !Ref TimeScale, '1']
+      Policies:
+        - !Ref UsersAccessPolicy
+        - !Ref IdempotencyAccessPolicy
+        - !Ref TimerStartPolicy
+        - !Ref ProofVideosPolicy
+        # Payment settings: Razorpay keys and FrostLink's UPI ID, only if a human added them.
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameters
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/frostlink/${Stage}/razorpay-key-id'
+                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/frostlink/${Stage}/razorpay-key-secret'
+                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/frostlink/${Stage}/upi-id'
+            - Effect: Allow
+              Action: kms:Decrypt
+              Resource: '*'
+              Condition:
+                StringEquals:
+                  kms:ViaService: !Sub 'ssm.${AWS::Region}.amazonaws.com'
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:Query
+                - dynamodb:BatchGetItem
+              Resource:
+                - !GetAtt IncidentsTable.Arn
+                - !Sub '${IncidentsTable.Arn}/index/*'
+      Events:
+        MyStats:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: /me/stats }
+        FundingNeeds:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: /funding/needs }
+        FundIncident:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: '/incidents/{incidentId}/funding' }
+        VerifyPayment:
+          Type: HttpApi
+          Properties:
+            { ApiId: !Ref HttpApi, Method: POST, Path: '/incidents/{incidentId}/funding/verify' }
+        ProofLink:
+          Type: HttpApi
+          Properties:
+            { ApiId: !Ref HttpApi, Method: POST, Path: '/incidents/{incidentId}/proof-link' }
+        SubmitProof:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: '/incidents/{incidentId}/proof' }
+        ManagerProofs:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: /manager/proofs }
+        DecideProof:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: '/manager/proofs/{incidentId}/{userId}/decision'
+        MyMoney:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: /me/money }
+        MyWallet:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: /me/wallet }
+        SetUpi:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: PUT, Path: /me/wallet }
+        RequestPayout:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: /me/payouts }
+        AllPayouts:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: /manager/payouts }
+        DecidePayout:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: '/manager/payouts/{payoutId}/decision'
+        MyRedemptions:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: /me/redemptions }
+        Redeem:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: /me/redemptions }
+        AllRedemptions:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: /manager/redemptions }
+        DecideRedemption:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: '/manager/redemptions/{redemptionId}/decision'
 
   IncidentsWriteFunction:
     Type: AWS::Serverless::Function

@@ -119,19 +119,35 @@ function userLinkItem(tableName: string, link: UserLinkChange): TransactItem {
         Update: {
           TableName: tableName,
           Key,
-          UpdateExpression: 'ADD openReports :minusOne',
-          ExpressionAttributeValues: { ':minusOne': -1 },
+          UpdateExpression: link.coins
+            ? 'ADD openReports :minusOne, coins :coins'
+            : 'ADD openReports :minusOne',
+          ExpressionAttributeValues: link.coins
+            ? { ':minusOne': -1, ':coins': link.coins }
+            : { ':minusOne': -1 },
         },
       };
-    case 'CONFIRM_JOB':
+    case 'CONFIRM_JOB': {
+      // One update per user per transaction: the job, its coins and its rating together.
+      const parts = ['confirmedJobs :one'];
+      const values: Record<string, number> = { ':one': 1 };
+      if (link.coins) {
+        parts.push('coins :coins');
+        values[':coins'] = link.coins;
+      }
+      if (link.rating !== undefined) {
+        parts.push('ratingSum :rating', 'ratingCount :one');
+        values[':rating'] = link.rating;
+      }
       return {
         Update: {
           TableName: tableName,
           Key,
-          UpdateExpression: 'ADD confirmedJobs :one',
-          ExpressionAttributeValues: { ':one': 1 },
+          UpdateExpression: `ADD ${parts.join(', ')}`,
+          ExpressionAttributeValues: values,
         },
       };
+    }
   }
 }
 

@@ -1,5 +1,9 @@
 import '@fontsource-variable/atkinson-hyperlegible-next';
 import '@fontsource-variable/overpass';
+import '@fontsource/poppins/latin-400.css';
+import '@fontsource/poppins/latin-500.css';
+import '@fontsource/poppins/latin-600.css';
+import '@fontsource/poppins/latin-700.css';
 import './styles.css';
 import './i18n.ts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -11,6 +15,9 @@ import { router } from './app/router.tsx';
 import { ToastProvider } from './components/ui/toast.tsx';
 import { ApiError } from './lib/api.ts';
 import { i18n } from './i18n.ts';
+import { THEME } from './theme.ts';
+
+document.documentElement.classList.toggle('theme-winter', THEME === 'winter');
 
 const queryClient = new QueryClient({
   defaultOptions: {

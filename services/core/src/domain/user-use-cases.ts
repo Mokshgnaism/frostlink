@@ -82,7 +82,12 @@ export async function updateMyProfile(
   const areas = request.duty?.onDuty ? await ports.areas.list() : [];
   const next = updateMe(user, request, areas, now);
   const saved = await ports.users.save({ previous: user, next });
-  return toMe(saved, now);
+  return withPhotoUrl(ports, saved, toMe(saved, now));
+}
+
+/** GET /me and PUT /me show the profile photo through a 5-minute link (21 Dec). */
+export async function withPhotoUrl(ports: UserPorts, user: UserRecord, me: Me): Promise<Me> {
+  return { ...me, photoUrl: await ports.photos.viewUrl(user.photoKey) };
 }
 
 export async function submitVolunteerApplication(

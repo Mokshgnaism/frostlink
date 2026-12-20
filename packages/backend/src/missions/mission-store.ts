@@ -4,6 +4,7 @@
 import type {
   AreaId,
   IsoDateTime,
+  LatLng,
   MissionRequestState,
   MissionRole,
   MissionState,
@@ -22,6 +23,8 @@ export interface MissionRecord {
   goal: number;
   startsAt: IsoDateTime;
   placeName: string;
+  /** Rounded to about 100 m; absent on missions hosted before 21 Dec. */
+  point?: LatLng | null;
   notes: string;
   state: MissionState;
   host: PersonRef;

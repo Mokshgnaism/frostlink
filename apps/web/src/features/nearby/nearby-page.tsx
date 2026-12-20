@@ -1,47 +1,103 @@
 // Nearby (plan §2–4): what your area is doing about the cold, as a feed. On top, stories for what
 // you can act on now; then posts (missions with their Warm Street, neighbours' requests), newest
-// first. The area's street sits beside the feed on wide screens and above it on phones.
+// first. (21 Dec: the Nearby box with the area's street was removed; location is in Profile.)
 // Never here: other people's help requests, anyone's location, the people being helped (plan §4).
-import type { IncidentSummary, MissionAsk, MissionSummary } from '@frostlink/shared';
-import { useState } from 'react';
+import {
+  haversineMetres,
+  type IncidentSummary,
+  type LatLng,
+  type MissionAsk,
+  type MissionSummary,
+} from '@frostlink/shared';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { MissionSign } from '../../components/mission-sign.tsx';
 import { TypeSign } from '../../components/report-plate.tsx';
 import { ButtonLink } from '../../components/ui/button.tsx';
 import { PlusIcon, WarningIcon } from '../../components/ui/icons.tsx';
 import { Notice, Screen } from '../../components/ui/screen.tsx';
-import { FeedSkeleton, Skeleton } from '../../components/ui/skeleton.tsx';
+import { FeedSkeleton } from '../../components/ui/skeleton.tsx';
 import { Tabs } from '../../components/ui/tabs.tsx';
-import { WarmStreet } from '../../components/warm-street.tsx';
 import { errorKey } from '../../lib/api.ts';
 import { useCurrentArea } from '../../lib/area.ts';
+import { useHere } from '../../lib/here.ts';
 import { useIncidents } from '../../lib/incident-queries.ts';
 import { useMissionAsks, useMissions } from '../../lib/mission-queries.ts';
 import { useMe } from '../../lib/queries.ts';
-import { AreaHeading } from '../missions/area-heading.tsx';
 import { AskItem } from '../missions/ask-item.tsx';
+import { DutyBanner } from '../volunteer/duty-status.tsx';
 import { MissionPost } from './mission-post.tsx';
 import { Stories, type Story } from './stories.tsx';
 
 type FeedEntry =
-  | { kind: 'mission'; at: string; mission: MissionSummary }
-  | { kind: 'ask'; at: string; ask: MissionAsk };
+  | { kind: 'mission'; at: string; mission: MissionSummary; distanceM: number | null }
+  | { kind: 'ask'; at: string; ask: MissionAsk; distanceM: null };
 
 type FeedFilter = 'ALL' | 'MISSIONS' | 'ASKS';
 
-function feedOf(missions: MissionSummary[], asks: MissionAsk[]): FeedEntry[] {
-  return [
+/** How far around you to look; null is everything in the area (decided 21 Dec). */
+const RADII = [null, 1000, 3000, 5000] as const;
+type Radius = (typeof RADII)[number];
+
+/**
+ * Newest first; once we know where you are (GPS on Home), missions with a venue come first,
+ * nearest first, and a radius keeps only the missions within it.
+ */
+function feedOf(
+  missions: MissionSummary[],
+  asks: MissionAsk[],
+  origin: LatLng | null,
+  radius: Radius,
+): FeedEntry[] {
+  const entries: FeedEntry[] = [
     ...missions.map((mission) => ({
       kind: 'mission' as const,
       at: mission.finishedAt ?? mission.createdAt,
       mission,
+      distanceM: origin && mission.point ? haversineMetres(origin, mission.point) : null,
     })),
     // Hosted requests are shown by their mission; declined ones only on the Missions tab.
     ...asks
       .filter((ask) => ask.state === 'OPEN')
-      .map((ask) => ({ kind: 'ask' as const, at: ask.createdAt, ask })),
-  ].sort((a, b) => b.at.localeCompare(a.at));
+      .map((ask) => ({ kind: 'ask' as const, at: ask.createdAt, ask, distanceM: null })),
+  ];
+  const kept =
+    radius === null
+      ? entries
+      : entries.filter((entry) => entry.distanceM !== null && entry.distanceM <= radius);
+  return kept.sort((a, b) => {
+    if (a.distanceM !== null && b.distanceM !== null) return a.distanceM - b.distanceM;
+    if (a.distanceM !== null) return -1;
+    if (b.distanceM !== null) return 1;
+    return b.at.localeCompare(a.at);
+  });
+}
+
+function RadiusChips({ value, onChange }: { value: Radius; onChange: (next: Radius) => void }) {
+  const { t } = useTranslation();
+  return (
+    <div role="radiogroup" aria-label={t('nearby.radiusLabel')} className="flex flex-wrap gap-2">
+      {RADII.map((radius) => {
+        const chosen = radius === value;
+        return (
+          <button
+            key={String(radius)}
+            type="button"
+            role="radio"
+            aria-checked={chosen}
+            onClick={() => {
+              onChange(radius);
+            }}
+            className={`min-h-10 rounded-full border px-4 text-sm font-semibold transition-colors ${
+              chosen ? 'border-lamp bg-lamp text-night' : 'border-mist text-frost hover:bg-fog'
+            }`}
+          >
+            {radius === null ? t('nearby.radiusAll') : t('nearby.radiusKm', { km: radius / 1000 })}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 const FINAL = new Set(['RESOLVED', 'UNMET', 'CANCELLED']);
@@ -89,70 +145,21 @@ function useStories(missions: MissionSummary[]): Story[] {
   ];
 }
 
-function AreaStreet({ missions }: { missions: MissionSummary[] }) {
-  const { t } = useTranslation();
-  const goal = missions.reduce((sum, mission) => sum + mission.goal, 0);
-  const confirmed = missions.reduce(
-    (sum, mission) => sum + Math.min(mission.confirmed, mission.goal),
-    0,
-  );
-  // No missions yet: say so, rather than draw an empty street.
-  if (goal === 0) return <p className="text-haze">{t('nearby.streetEmpty')}</p>;
-  return (
-    <figure className="max-w-2xl">
-      <div className="overflow-hidden rounded-group border border-mist bg-fog">
-        <WarmStreet
-          seed="area"
-          goal={goal}
-          confirmed={confirmed}
-          label={t('nearby.streetLabel', { confirmed, goal })}
-        />
-      </div>
-      <figcaption className="mt-2 text-sm text-haze">
-        {t('nearby.streetCaption', { count: missions.length, confirmed, goal })}
-      </figcaption>
-    </figure>
-  );
-}
-
-function Aside({
-  current,
-  missions,
+/** The feed. Home passes `lead`: your numbers and the ways to help, shown above the feed. */
+export function NearbyPage({
+  lead,
 }: {
-  current: ReturnType<typeof useCurrentArea>;
-  missions: MissionSummary[];
+  lead?: (current: ReturnType<typeof useCurrentArea>) => ReactNode;
 }) {
-  const { t } = useTranslation();
-  return (
-    <div className="space-y-5">
-      <AreaHeading current={current} title={t('nearby.title')} />
-      <AreaStreet missions={missions} />
-      <div className="space-y-1 text-sm">
-        <Link
-          to="/missions/ask"
-          className="block font-semibold underline decoration-mist decoration-2 underline-offset-4 hover:decoration-lamp"
-        >
-          {t('asks.askCta')}
-        </Link>
-        <Link
-          to="/missions"
-          className="block font-semibold underline decoration-mist decoration-2 underline-offset-4 hover:decoration-lamp"
-        >
-          {t('feed.allMissions')}
-        </Link>
-      </div>
-      <p className="text-sm text-haze">{t('app.notEmergency')}</p>
-    </div>
-  );
-}
-
-export function NearbyPage() {
   const { t } = useTranslation();
   const me = useMe();
   const current = useCurrentArea();
   const missions = useMissions(current.areaId);
   const asks = useMissionAsks(current.areaId);
   const [filter, setFilter] = useState<FeedFilter>('ALL');
+  const [radius, setRadius] = useState<Radius>(null);
+  const here = useHere();
+  const origin = here?.kind === 'GPS' ? here.point : null;
   const canDecide =
     me.data?.role === 'ADMIN' ||
     (me.data?.role === 'MANAGER' &&
@@ -161,7 +168,7 @@ export function NearbyPage() {
 
   const missionItems = missions.data?.items ?? [];
   const stories = useStories(missionItems);
-  const feed = feedOf(missionItems, asks.data?.items ?? []).filter(
+  const feed = feedOf(missionItems, asks.data?.items ?? [], origin, origin ? radius : null).filter(
     (entry) =>
       filter === 'ALL' ||
       (filter === 'MISSIONS' && entry.kind === 'mission') ||
@@ -171,23 +178,14 @@ export function NearbyPage() {
   const loading = current.isPending || missions.isPending || asks.isPending;
 
   return (
-    <Screen tabs aside={<Aside current={current} missions={missionItems} />}>
+    <Screen tabs>
       {current.isPending ? (
         <FeedSkeleton />
       ) : (
         <>
+          {lead ? <div className="mb-6">{lead(current)}</div> : null}
           <Stories label={t('feed.storiesLabel')} stories={stories} />
-
-          <div className="mt-6 xl:hidden">
-            <AreaHeading current={current} title={t('nearby.title')} />
-            <div className="mt-4">
-              {loading ? (
-                <Skeleton className="aspect-[3/1] w-full rounded-group" />
-              ) : (
-                <AreaStreet missions={missionItems} />
-              )}
-            </div>
-          </div>
+          <DutyBanner />
 
           <div className="mt-6">
             <Tabs
@@ -200,6 +198,11 @@ export function NearbyPage() {
                 { value: 'ASKS', label: t('feed.asks') },
               ]}
             />
+            {origin ? (
+              <div className="mt-4">
+                <RadiusChips value={radius} onChange={setRadius} />
+              </div>
+            ) : null}
           </div>
 
           {error ? (
@@ -210,6 +213,10 @@ export function NearbyPage() {
             </div>
           ) : loading ? (
             <FeedSkeleton posts={2} />
+          ) : feed.length === 0 && radius !== null && origin ? (
+            <p className="mt-8 max-w-2xl text-haze">
+              {t('nearby.noneWithin', { km: radius / 1000 })}
+            </p>
           ) : feed.length === 0 ? (
             <section className="mt-8 max-w-2xl rounded-group border border-mist p-5">
               <h2 className="sign text-xl">{t('nearby.emptyTitle')}</h2>
@@ -225,7 +232,11 @@ export function NearbyPage() {
             >
               {feed.map((entry) =>
                 entry.kind === 'mission' ? (
-                  <MissionPost key={entry.mission.missionId} mission={entry.mission} />
+                  <MissionPost
+                    key={entry.mission.missionId}
+                    mission={entry.mission}
+                    distanceM={entry.distanceM}
+                  />
                 ) : (
                   <div key={entry.ask.requestId} className="border-b border-mist">
                     <AskItem ask={entry.ask} canDecide={canDecide} />
@@ -235,7 +246,7 @@ export function NearbyPage() {
             </section>
           )}
 
-          <p className="mt-10 text-sm text-haze xl:hidden">{t('app.notEmergency')}</p>
+          <p className="mt-10 text-sm text-haze">{t('app.notEmergency')}</p>
         </>
       )}
     </Screen>

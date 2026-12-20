@@ -1,6 +1,17 @@
 // The FrostLink mark (same drawing as WindowMark), built once on the sign-in screen: the house
 // rises out of the dark, its window lights, then the window bars draw in. Plays once.
+import { SnowflakeMark } from '../../components/ui/icons.tsx';
+import { WINTER } from '../../theme.ts';
+
 export function MarkIntro({ size = 72 }: { size?: number }) {
+  // Winter theme: the snowflake turns in once instead.
+  if (WINTER) {
+    return (
+      <span className="flake-intro inline-block">
+        <SnowflakeMark size={size} />
+      </span>
+    );
+  }
   return (
     <svg
       width={size}

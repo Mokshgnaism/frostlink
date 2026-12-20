@@ -7,16 +7,25 @@ import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink } from 'react-router';
 import { useMe } from '../../lib/queries.ts';
+import { BrandName } from './brand-name.tsx';
+import { ProfileCard } from './profile-card.tsx';
+import { SignOutButton } from './sign-out-button.tsx';
 import { setDrawer, toggleSidebar, useSidebar } from '../../lib/sidebar.ts';
+import { DutyPill } from '../../features/volunteer/duty-status.tsx';
 import {
+  CameraIcon,
   CrossIcon,
+  HomeIcon,
   FireIcon,
+  GearIcon,
+  GiftIcon,
   MenuIcon,
+  PeopleIcon,
   PersonIcon,
   PlusIcon,
   RequestsIcon,
   ShieldIcon,
-  StreetIcon,
+  WalletIcon,
   WindowMark,
 } from './icons.tsx';
 
@@ -32,12 +41,25 @@ function usePlaces() {
   const me = useMe();
   const isManager = me.data?.role === 'MANAGER' || me.data?.role === 'ADMIN';
   const main: Place[] = [
-    { to: '/', label: t('nav.nearby'), icon: <StreetIcon />, end: true },
+    { to: '/', label: t('nav.home'), icon: <HomeIcon />, end: true },
     { to: '/missions', label: t('nav.missions'), icon: <FireIcon /> },
     { to: '/incidents', label: t('nav.requests'), icon: <RequestsIcon /> },
+    { to: '/gifts', label: t('nav.gifts'), icon: <GiftIcon /> },
+    // Everyone's payments by month; delivery partners also see their balance (21 Dec).
+    { to: '/wallet', label: t('nav.wallet'), icon: <WalletIcon /> },
   ];
+  // Manager tools sit in the sidebar, not under Me → Settings: approving volunteers is their job.
   const extra: Place[] = isManager
-    ? [{ to: '/manage/queue', label: t('nav.queue'), icon: <ShieldIcon /> }]
+    ? [
+        { to: '/manage/volunteers', label: t('nav.volunteers'), icon: <PeopleIcon /> },
+        { to: '/manage/queue', label: t('nav.queue'), icon: <ShieldIcon /> },
+        { to: '/manage/gifts', label: t('nav.giftRequests'), icon: <GiftIcon /> },
+        { to: '/manage/videos', label: t('nav.deliveryVideos'), icon: <CameraIcon /> },
+        { to: '/manage/payouts', label: t('nav.payouts'), icon: <WalletIcon /> },
+        ...(me.data?.role === 'ADMIN'
+          ? [{ to: '/admin', label: t('nav.managers'), icon: <ShieldIcon /> }]
+          : []),
+      ]
     : [];
   const profile: Place = { to: '/me', label: t('nav.me'), icon: <PersonIcon /> };
   return { main, extra, me: profile };
@@ -74,7 +96,7 @@ export function TabBar() {
   return (
     <nav
       aria-label={t('nav.label')}
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-mist bg-night md:hidden"
+      className="glass fixed inset-x-0 bottom-0 z-20 border-t border-mist bg-night md:hidden"
     >
       <div className="mx-auto flex max-w-xl items-center gap-1 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         {nearby ? <BarTab place={nearby} /> : null}
@@ -176,7 +198,7 @@ function SideContent({ expanded, drawer }: { expanded: boolean; drawer: boolean 
             className="flex min-w-0 items-center gap-2.5 rounded-field px-1"
           >
             <WindowMark size={30} />
-            <span className="sign truncate text-xl">{t('app.name')}</span>
+            <BrandName className="truncate text-xl" />
           </Link>
         ) : null}
       </div>
@@ -184,9 +206,13 @@ function SideContent({ expanded, drawer }: { expanded: boolean; drawer: boolean 
         {places.main.map((place) => (
           <SideLink key={place.to} place={place} expanded={expanded} />
         ))}
-        {places.extra.map((place) => (
-          <SideLink key={place.to} place={place} expanded={expanded} />
-        ))}
+        {places.extra.length > 0 ? (
+          <div className="mt-2 flex flex-col gap-1 border-t border-mist pt-3">
+            {places.extra.map((place) => (
+              <SideLink key={place.to} place={place} expanded={expanded} />
+            ))}
+          </div>
+        ) : null}
         <NavLink
           to="/report"
           title={expanded ? undefined : t('nav.help')}
@@ -202,7 +228,15 @@ function SideContent({ expanded, drawer }: { expanded: boolean; drawer: boolean 
         </NavLink>
       </div>
       <div className="mt-auto">
-        <SideLink place={places.me} expanded={expanded} />
+        <DutyPill expanded={expanded} />
+        <SideLink
+          place={{ to: '/settings', label: t('nav.settings'), icon: <GearIcon /> }}
+          expanded={expanded}
+        />
+        <div className="mt-2 border-t border-mist pt-2">
+          <ProfileCard expanded={expanded} />
+          <SignOutButton expanded={expanded} />
+        </div>
       </div>
     </>
   );
@@ -229,7 +263,7 @@ export function SideNav() {
     <>
       <nav
         aria-label={t('nav.label')}
-        className={`sidebar fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-mist bg-night px-3 py-4 md:flex ${
+        className={`glass sidebar fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-mist bg-night px-3 py-4 md:flex ${
           open ? 'w-64' : 'w-[4.5rem]'
         }`}
       >
@@ -248,7 +282,7 @@ export function SideNav() {
           />
           <nav
             aria-label={t('nav.label')}
-            className="drawer absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-mist bg-night px-3 py-4"
+            className="glass drawer absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-mist bg-night px-3 py-4"
           >
             <SideContent expanded drawer />
           </nav>

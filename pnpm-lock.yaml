@@ -44,6 +44,9 @@ importers:
       '@fontsource-variable/overpass':
         specifier: 5.3.1
         version: 5.3.1
+      '@fontsource/poppins':
+        specifier: 5.3.1
+        version: 5.3.1
       '@frostlink/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -117,6 +120,9 @@ importers:
       '@aws-sdk/client-s3':
         specifier: 3.1193.0
         version: 3.1193.0
+      '@aws-sdk/client-ssm':
+        specifier: 3.1193.0
+        version: 3.1193.0
       '@aws-sdk/lib-dynamodb':
         specifier: 3.1193.0
         version: 3.1193.0
@@ -175,6 +181,12 @@ importers:
       '@aws-lambda-powertools/logger':
         specifier: 2.37.0
         version: 2.37.0
+      '@aws-sdk/client-cognito-identity-provider':
+        specifier: 3.1193.0
+        version: 3.1193.0
+      '@aws-sdk/client-sesv2':
+        specifier: 3.1193.0
+        version: 3.1193.0
       '@aws-sdk/client-sfn':
         specifier: 3.1193.0
         version: 3.1193.0
@@ -306,6 +318,10 @@ packages:
 
   '@aws-sdk/client-s3@3.1193.0':
     resolution: {integrity: sha512-20RFw8yXwo0+jFmVB9fXN1geoTc1opIfKeFRl5afZExAp7hYO8MHw4cW4F8UcQfWMD7kUXy2pXRf8qHzpqEcOg==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-sesv2@3.1193.0':
+    resolution: {integrity: sha512-21BmefnUBZ+3tfJFI/C2OzId2d05V2TrZ3w0IibRL0nH/2Dsi+D22u0OXkjo9Fsr3fYC9IcvvmRXkPcot89U6g==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-sfn@3.1193.0':
@@ -1117,6 +1133,9 @@ packages:
 
   '@fontsource-variable/overpass@5.3.1':
     resolution: {integrity: sha512-U3b+g98S8J5mNzrl/NhHfZSQTUiExVGJX1Qb8RGjVGWwbEHk0/YwOLioZiXCmBP1qGRqtY4l09lUye4LHPv6nw==}
+
+  '@fontsource/poppins@5.3.1':
+    resolution: {integrity: sha512-sH7ktN6Hs8VatX6SgvQCVDXk3HonZZNMPhjJT3PaY/4qhzDWKDcqydQG/550sqbjiSLrEqHTsr0EnAT+zcgq/A==}
 
   '@hookform/resolvers@7.0.22':
     resolution: {integrity: sha512-Wmto+c1F6cpP1NUfGImUqFczpZDvUgpoE7HHXTNDfWVLheLFcoEiXfqC3OQ5YCXyYrBY9I1Sv/N/RXNNTfjCHg==}
@@ -3652,6 +3671,18 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
+  '@aws-sdk/client-sesv2@3.1193.0':
+    dependencies:
+      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/credential-provider-node': 3.973.2
+      '@aws-sdk/signature-v4-multi-region': 3.996.53
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.43.2
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
   '@aws-sdk/client-sfn@3.1193.0':
     dependencies:
       '@aws-sdk/core': 3.982.2
@@ -4665,6 +4696,8 @@ snapshots:
   '@fontsource-variable/atkinson-hyperlegible-next@5.3.1': {}
 
   '@fontsource-variable/overpass@5.3.1': {}
+
+  '@fontsource/poppins@5.3.1': {}
 
   '@hookform/resolvers@7.0.22(ajv@8.20.0)(react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)':
     dependencies:

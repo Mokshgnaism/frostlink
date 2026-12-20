@@ -103,6 +103,18 @@ describe('hosting (MIS-1)', () => {
     });
   });
 
+  it('MIS-1: keeps the venue point rounded to about 100 m, and none when not given', async () => {
+    const withPoint = await createMission(
+      ports,
+      manager,
+      { ...blankets, point: { lat: 23.814372, lng: 86.441618 } },
+      NOW,
+    );
+    expect(withPoint.point).toEqual({ lat: 23.814, lng: 86.442 });
+    const withoutPoint = await createMission(ports, manager, blankets, NOW);
+    expect(withoutPoint.point).toBeNull();
+  });
+
   it('refuses a start in the past', async () => {
     await expect(
       createMission(ports, manager, { ...blankets, startsAt: '2026-12-19T10:00:00Z' }, NOW),

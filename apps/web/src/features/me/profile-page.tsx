@@ -1,362 +1,364 @@
-// Profile: name, alerts near home (HOM-1, HOM-5), volunteer duty and preferences (VOL-1, VOL-2).
-import { TRAVEL_KM_MAX, TRAVEL_KM_MIN, type JobType, type Me } from '@frostlink/shared';
+// Profile (21 Dec, at the humans' request): photo, full name, country, phone, email, the two
+// addresses, verification with DigiLocker, and the person's reports (21 Dec: payments moved to
+// Wallet; Sign out to the sidebar; Settings to their own page).
+// Everything here is shown to this person only.
+import { PhoneSchema, type Me } from '@frostlink/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate } from 'react-router';
-import { LocationFixDial } from '../../components/location-fix.tsx';
-import { Button, ButtonLink, TextButton } from '../../components/ui/button.tsx';
-import { CheckGroup, TextField } from '../../components/ui/fields.tsx';
-import { Group, RowLink } from '../../components/ui/group.tsx';
-import { HomeIcon, ShieldIcon, WarningIcon } from '../../components/ui/icons.tsx';
+import { Avatar } from '../../components/ui/avatar.tsx';
+import { Button } from '../../components/ui/button.tsx';
+import { TextArea, TextField } from '../../components/ui/fields.tsx';
+import { CameraIcon, WarningIcon } from '../../components/ui/icons.tsx';
 import { Loading, Notice, Screen } from '../../components/ui/screen.tsx';
 import { StatusBadge } from '../../components/ui/status.tsx';
-import { Tabs } from '../../components/ui/tabs.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
-import { errorKey } from '../../lib/api.ts';
-import { endSession } from '../../lib/auth.ts';
-import { useMe, useUpdateMe } from '../../lib/queries.ts';
-import { formatDate, formatTime } from '../../lib/time.ts';
-import { useLocationFix } from '../../lib/use-location-fix.ts';
-import { LevelBadge, volunteerLevel } from '../volunteer/volunteer-status.tsx';
-import { ProfileActivity, ProfileHeader } from './profile-header.tsx';
+import { api, errorKey } from '../../lib/api.ts';
+import { confirmEmailChange, refreshSession, requestEmailChange } from '../../lib/auth.ts';
+import {
+  DEFAULT_COUNTRY,
+  DIAL_CODES,
+  countryOfPhone,
+  toInternational,
+} from '../../lib/dial-codes.ts';
+import { useMyPhone } from '../../lib/money.ts';
+import { uploadProfilePhoto } from '../../lib/photo-upload.ts';
+import { keys, useMe, useUpdateMe } from '../../lib/queries.ts';
+import { CountrySelect, PhoneField } from '../auth/phone-field.tsx';
+import { ProfileActivity } from './profile-header.tsx';
+import { VerificationSection } from './verification-section.tsx';
 
-function Section({
-  id,
-  title,
-  children,
-}: {
-  id?: string;
-  title?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section
-      id={id}
-      className="scroll-mt-20 border-t border-mist/70 pt-8 pb-10 first:border-t-0 first:pt-0"
-    >
-      {title ? <h2 className="sign mb-4 text-xl">{title}</h2> : null}
-      <div>{children}</div>
-    </section>
-  );
-}
-
-function NameSection({ me }: { me: Me }) {
+function ProfileTop({ me }: { me: Me }) {
   const { t } = useTranslation();
   const toast = useToast();
   const update = useUpdateMe();
-  const [name, setName] = useState(me.displayName ?? '');
-  const changed = name.trim() !== (me.displayName ?? '') && name.trim().length > 0;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const name = me.fullName ?? me.displayName ?? t('missions.someone');
+
   return (
-    <form
-      className="space-y-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        update.mutate(
-          { displayName: name.trim() },
-          {
-            onSuccess: () => {
-              toast(t('me.nameSaved'));
-            },
-          },
+    <header className="flex flex-wrap items-center gap-5">
+      <div className="relative">
+        {me.photoUrl ? (
+          <img
+            src={me.photoUrl}
+            alt={t('profile.photoAlt')}
+            className="size-24 rounded-full border-2 border-mist object-cover"
+          />
+        ) : (
+          <Avatar name={name} size={96} />
+        )}
+        <label
+          className="absolute -right-1 -bottom-1 grid size-10 cursor-pointer place-items-center rounded-full border-2 border-night bg-lamp text-night"
+          title={t('profile.changePhoto')}
+        >
+          <CameraIcon size={18} />
+          <span className="sr-only">{t('profile.changePhoto')}</span>
+          <input
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            disabled={busy}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (!file) return;
+              setBusy(true);
+              setError(null);
+              uploadProfilePhoto(file)
+                .then((photoKey) =>
+                  update.mutateAsync({ photoKey }).then(() => {
+                    toast(t('profile.photoSaved'));
+                  }),
+                )
+                .catch(() => {
+                  setError(t('profile.photoFailed'));
+                })
+                .finally(() => {
+                  setBusy(false);
+                });
+            }}
+          />
+        </label>
+      </div>
+      <div className="min-w-0 flex-1">
+        <h1 className="sign truncate text-2xl">{name}</h1>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <StatusBadge tone={me.verified ? 'ok' : 'waiting'}>
+            {me.verified ? t('profile.verified') : t('profile.unverified')}
+          </StatusBadge>
+          {me.role !== 'MEMBER' ? (
+            <span className="rounded-full border border-mist px-2.5 py-0.5 text-sm font-semibold">
+              {t(`me.role.${me.role}`)}
+            </span>
+          ) : null}
+        </div>
+        {busy ? <p className="mt-2 text-sm text-haze">{t('profile.photoUploading')}</p> : null}
+        {error ? <p className="mt-2 text-sm text-ember">{error}</p> : null}
+      </div>
+    </header>
+  );
+}
+
+function EmailChange({ me }: { me: Me }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function finish() {
+    await api.put('/me/email', {}, crypto.randomUUID());
+    await queryClient.invalidateQueries({ queryKey: keys.me });
+    setEmail('');
+    setCode('');
+    setSentTo(null);
+    toast(t('profile.emailChanged'));
+  }
+
+  function run(task: () => Promise<void>) {
+    setBusy(true);
+    setError(null);
+    task()
+      .catch((failure: unknown) => {
+        const name = failure instanceof Error ? failure.name : '';
+        setError(
+          name === 'CodeMismatchException'
+            ? t('signIn.errors.wrongCode')
+            : name === 'AliasExistsException'
+              ? t('profile.emailTaken')
+              : t('profile.emailFailed'),
         );
-      }}
-    >
-      <TextField
-        label={t('me.name')}
-        hint={t('me.nameHint')}
-        value={name}
-        maxLength={40}
-        autoComplete="given-name"
-        onChange={(event) => {
-          setName(event.target.value);
-        }}
-        error={update.error ? t(errorKey(update.error)) : undefined}
-      />
-      <Button type="submit" disabled={!changed || update.isPending}>
-        {t('me.saveName')}
-      </Button>
-    </form>
-  );
-}
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  }
 
-function HomeSection({ me }: { me: Me }) {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const update = useUpdateMe();
-  const gps = useLocationFix();
-
-  if (me.home && gps.state === 'IDLE') {
+  if (sentTo) {
     return (
-      <div className="space-y-4">
-        <p className="flex items-center gap-3">
-          <StatusBadge tone="ok">{t('home.homeAlertsOn')}</StatusBadge>
-        </p>
-        <p>{t('me.homeOn')}</p>
-        <p className="text-sm text-haze">{t('me.homePrivacy')}</p>
-        <div className="flex flex-wrap gap-x-6">
-          <TextButton onClick={gps.start}>{t('me.changeHome')}</TextButton>
-          <TextButton
-            disabled={update.isPending}
+      <div className="space-y-3 rounded-group border border-mist p-4">
+        <p>{t('profile.emailCodeSent', { email: sentTo })}</p>
+        <TextField
+          label={t('signIn.code6Label')}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          value={code}
+          onChange={(event) => {
+            setCode(event.target.value.replace(/\D/g, ''));
+            setError(null);
+          }}
+          error={error ?? undefined}
+        />
+        <div className="flex flex-wrap gap-3">
+          <Button
+            variant="lit"
+            disabled={busy || code.length !== 6}
             onClick={() => {
-              update.mutate(
-                { home: null },
-                {
-                  onSuccess: () => {
-                    toast(t('me.homeRemoved'));
-                  },
-                },
-              );
+              run(async () => {
+                await confirmEmailChange(code);
+                await finish();
+              });
             }}
           >
-            {t('me.removeHome')}
-          </TextButton>
+            {t('profile.confirmEmail')}
+          </Button>
+          <Button
+            onClick={() => {
+              setSentTo(null);
+              setCode('');
+            }}
+          >
+            {t('payment.cancel')}
+          </Button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <p>{t('me.homeBody')}</p>
-      {gps.state !== 'IDLE' ? (
-        <LocationFixDial state={gps.state} fix={gps.fix} readings={gps.readings} decimals={3} />
-      ) : null}
-      {gps.state === 'DENIED' ? (
-        <Notice tone="danger" icon={<WarningIcon />}>
-          {t('location.denied')}
-        </Notice>
-      ) : gps.state === 'UNAVAILABLE' ? (
-        <Notice tone="danger" icon={<WarningIcon />}>
-          {t('location.unavailable')}
-        </Notice>
-      ) : null}
-      <p className="text-sm text-haze">{t('me.homePrivacy')}</p>
-      {gps.fix ? (
+    <div>
+      <TextField
+        label={t('profile.email')}
+        type="email"
+        inputMode="email"
+        autoComplete="off"
+        placeholder={t('profile.emailPlaceholder')}
+        value={email}
+        onChange={(event) => {
+          setEmail(event.target.value);
+          setError(null);
+        }}
+        error={error ?? undefined}
+      />
+      {email.trim() ? (
         <Button
-          variant="lit"
-          wide
-          disabled={update.isPending}
+          className="mt-3"
+          disabled={busy}
           onClick={() => {
-            const fix = gps.fix;
-            if (!fix) return;
-            gps.stop();
-            update.mutate(
-              { home: fix.point },
-              {
-                onSuccess: () => {
-                  toast(t('me.homeSaved'));
-                  gps.reset();
-                },
-              },
-            );
+            const next = email.trim().toLowerCase();
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next)) {
+              setError(t('signIn.errors.email'));
+              return;
+            }
+            if (next === me.email) {
+              setError(t('profile.emailSame'));
+              return;
+            }
+            run(async () => {
+              const result = await requestEmailChange(next);
+              if (result === 'DONE') await finish();
+              else setSentTo(next);
+            });
           }}
         >
-          {t('me.saveHome')}
+          {t('profile.changeEmail')}
         </Button>
-      ) : (
-        <Button
-          variant={me.volunteer?.approval ? 'quiet' : 'lit'}
-          wide
-          disabled={gps.state === 'LOCATING'}
-          onClick={gps.start}
-        >
-          <HomeIcon />
-          {gps.state === 'LOCATING' ? t('location.locating') : t('location.use')}
-        </Button>
-      )}
-      {update.error ? (
-        <Notice tone="danger" icon={<WarningIcon />}>
-          {t(errorKey(update.error))}
-        </Notice>
       ) : null}
     </div>
   );
 }
 
-function VolunteerSection({ me }: { me: Me }) {
+/** Split a saved +919876543210 into the country and the number the person types. */
+function splitPhone(phone: string | null): { iso: string; national: string } {
+  const iso = countryOfPhone(phone) ?? DEFAULT_COUNTRY;
+  const dial = DIAL_CODES.find(([code]) => code === iso)?.[1] ?? '';
+  return { iso, national: phone ? phone.replace(/^\+/, '').slice(dial.length) : '' };
+}
+
+function DetailsForm({ me }: { me: Me }) {
   const { t } = useTranslation();
   const toast = useToast();
   const update = useUpdateMe();
-  const dutyFix = useLocationFix();
-  const [wantsDuty, setWantsDuty] = useState(false);
-  const volunteer = me.volunteer;
-  const level = volunteerLevel(me);
-  const [travelKm, setTravelKm] = useState(volunteer?.preferences.travelKm ?? 3);
-  const [offersNow, setOffersNow] = useState<JobType[]>(volunteer?.preferences.offersNow ?? []);
+  const queryClient = useQueryClient();
+  const phone = useMyPhone();
+  const initialPhone = splitPhone(phone);
+  const [fullName, setFullName] = useState(me.fullName ?? '');
+  const [country, setCountry] = useState<string | null>(me.country ?? countryOfPhone(phone));
+  const [phoneCountry, setPhoneCountry] = useState(initialPhone.iso);
+  const [phoneNumber, setPhoneNumber] = useState(initialPhone.national);
+  const [permanent, setPermanent] = useState(me.permanentAddress ?? '');
+  const [current, setCurrent] = useState(me.currentAddress ?? '');
+  const [error, setError] = useState<{ field: 'name' | 'phone' | null; text: string } | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  // Duty reads GPS once, then stops (SAF-8).
-  useEffect(() => {
-    if (!wantsDuty || dutyFix.state !== 'FIXED' || !dutyFix.fix) return;
-    setWantsDuty(false);
-    update.mutate(
-      { duty: { onDuty: true, base: dutyFix.fix.point } },
-      {
-        onSuccess: () => {
-          toast(t('volunteer.dutyStarted'));
-        },
-      },
-    );
-  }, [wantsDuty, dutyFix.state, dutyFix.fix, update, toast, t]);
-
-  if (!volunteer || !level) {
-    return (
-      <div className="space-y-4">
-        <p>{t('volunteer.notAppliedHint')}</p>
-        <ButtonLink to="/volunteer/apply" variant="quiet">
-          {t('volunteer.notApplied')}
-        </ButtonLink>
-      </div>
-    );
+  async function savePhone(): Promise<void> {
+    const digits = phoneNumber.replace(/\D/g, '');
+    if (!digits) return;
+    const dial = DIAL_CODES.find(([code]) => code === phoneCountry)?.[1] ?? '91';
+    const international = toInternational(dial, phoneNumber);
+    if (international === phone) return;
+    if (digits.length < 6 || !PhoneSchema.safeParse(international).success) {
+      throw Object.assign(new Error('phone'), {
+        field: 'phone',
+        key: 'signIn.errors.phoneInvalid',
+      });
+    }
+    await api.put('/me/phone', { phone: international }, crypto.randomUUID());
+    await refreshSession();
+    await queryClient.invalidateQueries({ queryKey: ['my-phone'] });
   }
 
-  const approval = volunteer.approval;
-  const canWork = (level === 'APPROVED' || level === 'TRUSTED') && approval;
+  function onSave(event: SyntheticEvent) {
+    event.preventDefault();
+    if (fullName.trim().length < 2) {
+      setError({ field: 'name', text: t('profile.nameTooShort') });
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    savePhone()
+      .then(() =>
+        update.mutateAsync({
+          fullName: fullName.trim(),
+          country,
+          permanentAddress: permanent.trim() || null,
+          currentAddress: current.trim() || null,
+        }),
+      )
+      .then(() => {
+        toast(t('profile.saved'));
+      })
+      .catch((failure: unknown) => {
+        const local = failure as { field?: 'phone'; key?: string };
+        if (local.key) setError({ field: 'phone', text: t(local.key) });
+        else setError({ field: null, text: t(errorKey(failure)) });
+      })
+      .finally(() => {
+        setSaving(false);
+      });
+  }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <LevelBadge level={level} />
-        <p className="mt-2 text-haze">
-          {t(`volunteer.statusHint.${level}`, {
-            area: volunteer.applicationAreaId,
-            date: approval ? formatDate(approval.expiresAt) : '',
-          })}
-        </p>
-        {canWork ? (
-          <p className="mt-1 text-sm text-haze">
-            {t('volunteer.jobs', { count: volunteer.confirmedJobs })}
-          </p>
-        ) : null}
-      </div>
-
-      {canWork ? (
-        <>
-          <div className="rounded-group bg-fog p-4">
-            <p className="flex items-center justify-between gap-3">
-              <span className="font-semibold">{t('volunteer.duty')}</span>
-              {volunteer.duty.onDuty && volunteer.duty.until ? (
-                <StatusBadge tone="ok">
-                  {t('volunteer.dutyOn', { time: formatTime(volunteer.duty.until) })}
-                </StatusBadge>
-              ) : (
-                <StatusBadge tone="waiting">{t('volunteer.dutyOff')}</StatusBadge>
-              )}
-            </p>
-            <p className="mt-2 text-sm text-haze">{t('volunteer.dutyNeedsLocation')}</p>
-            <div className="mt-4">
-              {volunteer.duty.onDuty ? (
-                <Button
-                  wide
-                  disabled={update.isPending}
-                  onClick={() => {
-                    update.mutate(
-                      { duty: { onDuty: false } },
-                      {
-                        onSuccess: () => {
-                          toast(t('volunteer.dutyEnded'));
-                        },
-                      },
-                    );
-                  }}
-                >
-                  {t('volunteer.goOffDuty')}
-                </Button>
-              ) : (
-                <Button
-                  variant="lit"
-                  wide
-                  disabled={update.isPending || dutyFix.state === 'LOCATING'}
-                  onClick={() => {
-                    setWantsDuty(true);
-                    dutyFix.start();
-                  }}
-                >
-                  {dutyFix.state === 'LOCATING' ? t('location.locating') : t('volunteer.goOnDuty')}
-                </Button>
-              )}
-            </div>
-            {dutyFix.state === 'DENIED' ? (
-              <div className="mt-3">
-                <Notice tone="danger" icon={<WarningIcon />}>
-                  {t('location.denied')}
-                </Notice>
-              </div>
-            ) : null}
-          </div>
-
-          <form
-            className="space-y-6"
-            onSubmit={(event) => {
-              event.preventDefault();
-              update.mutate(
-                { preferences: { travelKm, offersNow } },
-                {
-                  onSuccess: () => {
-                    toast(t('volunteer.preferencesSaved'));
-                  },
-                },
-              );
-            }}
-          >
-            <div>
-              <label htmlFor="travel-km" className="block font-semibold">
-                {t('volunteer.travel')}
-              </label>
-              <div className="mt-2 flex items-center gap-4">
-                <input
-                  id="travel-km"
-                  type="range"
-                  min={TRAVEL_KM_MIN}
-                  max={TRAVEL_KM_MAX}
-                  value={travelKm}
-                  onChange={(event) => {
-                    setTravelKm(Number(event.target.value));
-                  }}
-                  className="h-12 flex-1 accent-frost"
-                />
-                <output htmlFor="travel-km" className="sign w-16 text-right text-xl">
-                  {t('volunteer.travelValue', { km: travelKm })}
-                </output>
-              </div>
-            </div>
-            <CheckGroup
-              label={t('volunteer.offersNow')}
-              value={offersNow}
-              onChange={setOffersNow}
-              options={approval.jobTypes.map((job) => ({ value: job, label: t(`jobType.${job}`) }))}
-            />
-            <Button type="submit" disabled={update.isPending}>
-              {t('volunteer.savePreferences')}
-            </Button>
-          </form>
-        </>
-      ) : null}
-
-      {update.error ? (
-        <Notice tone="danger" icon={<WarningIcon />}>
-          {t(errorKey(update.error))}
-        </Notice>
-      ) : null}
-    </div>
+    <form className="mt-8 space-y-4" onSubmit={onSave} noValidate>
+      <h2 className="sign text-xl">{t('profile.detailsTitle')}</h2>
+      <TextField
+        label={t('profile.fullName')}
+        placeholder={t('signIn.namePlaceholder')}
+        value={fullName}
+        maxLength={80}
+        autoComplete="off"
+        onChange={(event) => {
+          setFullName(event.target.value);
+          setError(null);
+        }}
+        error={error?.field === 'name' ? error.text : undefined}
+      />
+      <EmailChange me={me} />
+      <CountrySelect
+        label={t('profile.country')}
+        placeholder={t('profile.countryPlaceholder')}
+        value={country}
+        onChange={setCountry}
+      />
+      <PhoneField
+        label={t('profile.phone')}
+        placeholder={t('signIn.phonePlaceholder')}
+        country={phoneCountry}
+        onCountry={setPhoneCountry}
+        value={phoneNumber}
+        onChange={(value) => {
+          setPhoneNumber(value);
+          setError(null);
+        }}
+        error={error?.field === 'phone' ? error.text : undefined}
+      />
+      <TextArea
+        label={t('profile.permanentAddress')}
+        placeholder={t('profile.addressPlaceholder')}
+        value={permanent}
+        maxLength={300}
+        rows={2}
+        onChange={(event) => {
+          setPermanent(event.target.value);
+        }}
+      />
+      <TextArea
+        label={t('profile.currentAddress')}
+        placeholder={t('profile.addressPlaceholder')}
+        value={current}
+        maxLength={300}
+        rows={2}
+        onChange={(event) => {
+          setCurrent(event.target.value);
+        }}
+      />
+      <p className="text-sm text-haze">{t('profile.privateNote')}</p>
+      {error?.field === null ? <p className="text-sm text-ember">{error.text}</p> : null}
+      <Button type="submit" variant="lit" disabled={saving}>
+        {saving ? t('signIn.saving') : t('profile.save')}
+      </Button>
+    </form>
   );
 }
 
 export function ProfilePage() {
   const { t } = useTranslation();
   const me = useMe();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const location = useLocation();
-  // Linked to #home or #volunteer from elsewhere: open Settings so the section is there.
-  const [tab, setTab] = useState<'ACTIVITY' | 'SETTINGS'>(location.hash ? 'SETTINGS' : 'ACTIVITY');
-
-  // Jump to #home or #volunteer when linked from Home.
-  useEffect(() => {
-    if (!me.data || !location.hash) return;
-    setTab('SETTINGS');
-    document.getElementById(location.hash.slice(1))?.scrollIntoView();
-  }, [me.data, location.hash]);
 
   return (
     <Screen tabs>
@@ -367,69 +369,15 @@ export function ProfilePage() {
           {t(errorKey(me.error))}
         </Notice>
       ) : (
-        <>
-          <ProfileHeader me={me.data} />
-          <div className="mt-8 mb-6">
-            <Tabs
-              label={t('me.title')}
-              value={tab}
-              onChange={setTab}
-              items={[
-                { value: 'ACTIVITY', label: t('profile.activity') },
-                { value: 'SETTINGS', label: t('profile.settings') },
-              ]}
-            />
-          </div>
-          {tab === 'ACTIVITY' ? (
+        <div className="max-w-3xl">
+          <ProfileTop me={me.data} />
+          <VerificationSection me={me.data} />
+          <DetailsForm me={me.data} />
+          <section className="mt-10">
+            <h2 className="sign mb-4 text-xl">{t('profile.reportsTitle')}</h2>
             <ProfileActivity />
-          ) : (
-            <div className="max-w-2xl">
-              {me.data.role !== 'MEMBER' ? (
-                <div className="mb-2">
-                  <Group title={t('home.manage')}>
-                    <RowLink to="/manage/queue" icon={<ShieldIcon />} label={t('queue.title')} />
-                    <RowLink
-                      to="/manage/volunteers"
-                      icon={<ShieldIcon />}
-                      label={t('home.reviewVolunteers')}
-                    />
-                    <RowLink to="/missions" icon={<ShieldIcon />} label={t('me.manageMissions')} />
-                    {me.data.role === 'ADMIN' ? (
-                      <RowLink to="/admin" icon={<ShieldIcon />} label={t('home.managers')} />
-                    ) : null}
-                  </Group>
-                </div>
-              ) : null}
-              <Group>
-                <RowLink to="/incidents" icon={<HomeIcon />} label={t('incidents.title')} />
-              </Group>
-              <Section>
-                <NameSection me={me.data} />
-              </Section>
-              <Section id="home" title={t('me.homeTitle')}>
-                <HomeSection me={me.data} />
-              </Section>
-              <Section id="volunteer" title={t('home.volunteer')}>
-                <VolunteerSection me={me.data} />
-              </Section>
-              <Section title={t('me.accountTitle')}>
-                <p>{t('me.email', { email: me.data.email })}</p>
-                <p className="mt-1 text-haze">{t(`me.role.${me.data.role}`)}</p>
-                <Button
-                  className="mt-4"
-                  onClick={() => {
-                    void endSession().then(async () => {
-                      queryClient.clear();
-                      await navigate('/sign-in', { replace: true });
-                    });
-                  }}
-                >
-                  {t('app.signOut')}
-                </Button>
-              </Section>
-            </div>
-          )}
-        </>
+          </section>
+        </div>
       )}
     </Screen>
   );

@@ -104,7 +104,9 @@ export function VolunteersPage() {
                       {volunteer.organisation}
                     </span>
                     <span className="block text-sm text-haze">
-                      {t('manage.submitted', { date: formatDate(volunteer.submittedAt) })}
+                      {volunteer.status === 'APPLICANT'
+                        ? t('manage.submitted', { date: formatDate(volunteer.submittedAt) })
+                        : t('manage.helpsDone', { count: volunteer.confirmedJobs })}
                     </span>
                   </span>
                   <span className="hidden sm:block">
