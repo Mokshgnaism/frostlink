@@ -101,7 +101,9 @@ export class InMemoryIncidentStore implements IncidentStore, SecureLocationReade
   timeline(incidentId: Ulid): Promise<IncidentEventRecord[]> {
     return Promise.resolve(
       structuredClone(this.events.filter((event) => event.incidentId === incidentId)).sort(
-        (a, b) => (a.eventId < b.eventId ? -1 : 1),
+        // By time, then write order (stable sort): ULIDs made in the same millisecond are random
+        // in their tail, and tests freeze the clock.
+        (a, b) => a.at.localeCompare(b.at),
       ),
     );
   }

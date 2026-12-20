@@ -92,6 +92,7 @@ export function newEvent(
     reason: EventReason;
     actorRole: ActorRole;
     actorId?: string | null;
+    note?: string | null;
   },
 ): IncidentEventRecord {
   return {
@@ -104,6 +105,7 @@ export function newEvent(
     from: incident.state,
     to: fields.to,
     reason: fields.reason,
+    note: fields.note ?? null,
     notify: [],
   };
 }

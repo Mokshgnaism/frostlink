@@ -81,6 +81,7 @@ export async function submitReport(
     createdAt: nowIso,
     updatedAt: nowIso,
     closedAt: null,
+    locationRelease: null,
   };
   const event = newEvent({ ...incident, state: 'OPEN' }, now, {
     type: 'INCIDENT_CREATED',

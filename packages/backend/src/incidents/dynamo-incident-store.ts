@@ -1,7 +1,6 @@
 // DynamoDB IncidentStore (design §5.1). Tables and items:
 //   Incidents        pk=INC#<id>  sk=META               GSIs byArea (areaKey, updatedAt),
-//                                                       byPerson (personKey=REPORTER#<user>),
-//                                                       managerQueue (queueArea, queueKey; sparse)
+//                                                       byPerson (personKey=REPORTER#<user>)
 //                    pk=INC#<id>  sk=PLACE#<userId>
 //                    pk=INC#<id>  sk=OFFER#<userId>     byPerson (personKey=OFFER#<user>)
 //   Events           pk=INC#<id>  sk=<event ULID>       stream on: the outbox (NOT-1)
@@ -48,32 +47,13 @@ export interface IncidentTables {
 }
 
 const META = 'META';
-const KEY_FIELDS = new Set([
-  'pk',
-  'sk',
-  'areaKey',
-  'personKey',
-  'personSort',
-  'queueArea',
-  'queueKey',
-  'expiresAt',
-]);
+const KEY_FIELDS = new Set(['pk', 'sk', 'areaKey', 'personKey', 'personSort', 'expiresAt']);
 const ACCESS_LOG_DAYS = 90;
 const LIST_FETCH_LIMIT = 100;
 
 export const incidentPk = (incidentId: Ulid): string => `INC#${incidentId}`;
 
-/** Manager queue priority (MAN-1): 2 disasters, 5 escalations. Lower sorts first. */
-export function queueKeyOf(incident: IncidentRecord): string | null {
-  if (incident.state === 'ESCALATED') return `5#${incident.updatedAt}`;
-  const isOpenDisaster =
-    incident.type === 'DISASTER' && !['RESOLVED', 'UNMET', 'CANCELLED'].includes(incident.state);
-  if (isOpenDisaster) return `2#${incident.createdAt}`;
-  return null;
-}
-
 export function toMetaItem(incident: IncidentRecord): Record<string, unknown> {
-  const queueKey = queueKeyOf(incident);
   return {
     pk: incidentPk(incident.incidentId),
     sk: META,
@@ -81,7 +61,6 @@ export function toMetaItem(incident: IncidentRecord): Record<string, unknown> {
     areaKey: incident.areaId,
     personKey: `REPORTER#${incident.reporterId}`,
     personSort: incident.createdAt,
-    ...(queueKey ? { queueArea: incident.areaId, queueKey } : {}),
   };
 }
 

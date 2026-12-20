@@ -64,6 +64,8 @@ export interface IncidentRecord {
   createdAt: IsoDateTime;
   updatedAt: IsoDateTime;
   closedAt: IsoDateTime | null;
+  /** A manager released the exact location of a sensitive incident (TRU-6, check 4). */
+  locationRelease: { by: UserId; at: IsoDateTime } | null;
 }
 
 export interface PlaceRecord {
@@ -108,6 +110,8 @@ export interface IncidentEventRecord {
   from: IncidentState | null;
   to: IncidentState | null;
   reason: EventReason;
+  /** A manager's written reason (MAN-3). Never shown to the reporter. */
+  note: string | null;
   /** Recipients for the notify stack (design §6.10). Empty until notifications are built. */
   notify: { userId: UserId; template: string; params: Record<string, string | number> }[];
 }

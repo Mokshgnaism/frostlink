@@ -96,6 +96,7 @@ export const INCIDENT_EVENT_TYPES = [
   'INCIDENT_REOPENED',
   'INCIDENT_CLOSED_UNMET',
   'PLACES_CHANGED',
+  'LOCATION_RELEASED',
 ] as const;
 export type IncidentEventType = (typeof INCIDENT_EVENT_TYPES)[number];
 
@@ -365,3 +366,58 @@ export interface ReportReceipt {
   reportId: string;
   incident: IncidentSummary;
 }
+
+// ------------------------------------------------------------------ manager queue (MAN-1…MAN-3)
+
+/**
+ * Queue order (MAN-1): 1 complaints, 2 disasters, 3 sensitive releases, 4 worse than reported,
+ * 5 escalations, 6 volunteer approvals. Lower comes first; ties are oldest first.
+ */
+export const QUEUE_KINDS = {
+  COMPLAINT: 1,
+  DISASTER: 2,
+  SENSITIVE_RELEASE: 3,
+  WORSE_THAN_REPORTED: 4,
+  ESCALATED: 5,
+  VOLUNTEER_APPLICATION: 6,
+} as const;
+export type QueueKind = keyof typeof QUEUE_KINDS;
+
+export interface ManagerQueueItem {
+  kind: QueueKind;
+  priority: number;
+  /** When it started waiting; ties in priority are oldest first. */
+  since: string;
+  incident: IncidentSummary | null;
+  /** For VOLUNTEER_APPLICATION: who applied (first name only), handled at /manager/volunteers. */
+  volunteer: { userId: string; displayName: string } | null;
+}
+
+export interface ManagerQueue {
+  items: ManagerQueueItem[];
+}
+
+export const MANAGER_DECISION_ACTIONS = [
+  'REOPEN',
+  'CLOSE',
+  'SET_PLACES',
+  'RELEASE_LOCATION',
+] as const;
+export type ManagerDecisionAction = (typeof MANAGER_DECISION_ACTIONS)[number];
+
+const decisionReason = z.string().trim().min(3).max(500);
+
+/** POST /manager/incidents/{id}/decision. Every action needs a reason (MAN-3). */
+export const ManagerDecisionRequestSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('REOPEN'), reason: decisionReason }).strict(),
+  z.object({ action: z.literal('CLOSE'), reason: decisionReason }).strict(),
+  z
+    .object({
+      action: z.literal('SET_PLACES'),
+      places: z.number().int().min(PLACES_MIN).max(PLACES_MAX),
+      reason: decisionReason,
+    })
+    .strict(),
+  z.object({ action: z.literal('RELEASE_LOCATION'), reason: decisionReason }).strict(),
+]);
+export type ManagerDecisionRequest = z.infer<typeof ManagerDecisionRequestSchema>;
