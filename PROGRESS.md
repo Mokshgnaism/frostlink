@@ -21,7 +21,7 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 | 7 | Road blocks | P2 | ⏳ | |
 | 8 | One Collect mission | P1 for P4 | 🚧 | Built 20 Dec, not deployed: MIS-1, MIS-2, MIS-3, MIS-4 (polling), MIS-7 without photo, plus mission requests MRQ-1…3. 26 domain tests. Deploy: HANDOFF.md §3 |
 | + | Alerts near home (`HOM-1`…`HOM-5`, added 18 Dec) | P1 → P2/P3 | 🚧 | P1 part ✅ live: opt-in home on `PUT /me`, `byHomeCell` index, `residentsNear()`. Needs P2/P3 to call it when a disaster or road block is created, and on verify/clear (see AGENT_COMMUNICATION.md) |
-| — | Web app | P1 for P4 | 🚧 | Live: sign-in, report form, profile, apply, approvals, admin. Built, not deployed: tab bar, Nearby feed, Missions, mission page with the Warm Street, Host and Ask forms. Missing: incident status, offers, inbox (need P2/P3) |
+| — | Web app | P1 for P4 | 🚧 | Live: sign-in, report form, profile, apply, approvals, admin. Built, not deployed: tab bar, Nearby feed, Missions, mission page with the Warm Street, Host and Ask forms. Built by P3 (20 Dec), not deployed: incident status page, my reports and offers, accept/start/check-in/finish/confirm, exact location, manager queue and decisions. Missing: inbox (needs the notify stack) |
 
 ## 2. The 13 submission tests
 
@@ -132,4 +132,4 @@ Newest first. Add every problem that cost more than ten minutes, so nobody hits 
 | P1 / next owner | Deploy missions + web (HANDOFF.md §3), seed a demo mission, smoke-test missions live. Then verify testers' emails in SES when the team sends them; CloudWatch alarms + X-Ray dashboard; code-split the web bundle (231 KB gzip, mostly Amplify) |
 | P2 | Review the incident engine built by P3 (AGENT_COMMUNICATION.md, top thread); then complaint → suspend → return place, photo kinds, scene reports |
 | P3 | After deploy: scenario scripts for tests 2, 3, 4, 10 and `VITE_REPORTS_LIVE=true`; then the notify stack on the Events stream, home alerts on creation, duplicate joining |
-| P4 | Incident status page, volunteer offers and active job, manager queue, inbox panel: on the components in `apps/web/src/components/ui`, following `apps/web/DESIGN.md` |
+| P4 | Check the incident screens against dev once deployed (`/incidents`, `/incidents/{id}`, `/manage/queue`); then the inbox panel when the notify stack exists. Components in `apps/web/src/components/ui`, `apps/web/DESIGN.md` |

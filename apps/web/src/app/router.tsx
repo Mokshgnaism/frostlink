@@ -5,6 +5,9 @@ import { Navigate, createBrowserRouter, useLocation } from 'react-router';
 import { ButtonLink } from '../components/ui/button.tsx';
 import { Loading, Screen } from '../components/ui/screen.tsx';
 import { AdminPage } from '../features/admin/admin-page.tsx';
+import { IncidentPage } from '../features/incidents/incident-page.tsx';
+import { IncidentsPage } from '../features/incidents/incidents-page.tsx';
+import { QueuePage } from '../features/manage/queue-page.tsx';
 import { SignInPage } from '../features/auth/sign-in-page.tsx';
 import { VolunteerDetailPage } from '../features/manage/volunteer-detail-page.tsx';
 import { VolunteersPage } from '../features/manage/volunteers-page.tsx';
@@ -60,5 +63,8 @@ export const router = createBrowserRouter([
   { path: '/manage/volunteers', element: guarded(<VolunteersPage />) },
   { path: '/manage/volunteers/:userId', element: guarded(<VolunteerDetailPage />) },
   { path: '/admin', element: guarded(<AdminPage />) },
+  { path: '/incidents', element: guarded(<IncidentsPage />) },
+  { path: '/incidents/:incidentId', element: guarded(<IncidentPage />) },
+  { path: '/manage/queue', element: guarded(<QueuePage />) },
   { path: '*', element: <NotFound /> },
 ]);

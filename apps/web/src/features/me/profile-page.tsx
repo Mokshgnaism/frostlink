@@ -366,6 +366,7 @@ export function ProfilePage() {
           {me.data.role !== 'MEMBER' ? (
             <div className="-mt-8 mb-2">
               <Group title={t('home.manage')}>
+                <RowLink to="/manage/queue" icon={<ShieldIcon />} label={t('queue.title')} />
                 <RowLink
                   to="/manage/volunteers"
                   icon={<ShieldIcon />}
@@ -378,6 +379,9 @@ export function ProfilePage() {
               </Group>
             </div>
           ) : null}
+          <Group>
+            <RowLink to="/incidents" icon={<HomeIcon />} label={t('incidents.title')} />
+          </Group>
           <Section>
             <NameSection me={me.data} />
           </Section>

@@ -8,6 +8,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "seed": "node --experimental-transform-types --no-warnings seed.ts",
     "smoke:p1": "node --experimental-transform-types --no-warnings smoke-p1.ts",
+    "scenarios": "node --experimental-transform-types --no-warnings scenarios/incident-loop.ts",
     "web-env": "node --experimental-transform-types --no-warnings web-env.ts",
     "deploy-web": "node --experimental-transform-types --no-warnings deploy-web.ts"
   },
