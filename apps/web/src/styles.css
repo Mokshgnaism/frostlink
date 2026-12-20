@@ -1,16 +1,26 @@
-/* Tokens from apps/web/DESIGN.md. Only `lamp` means "you can act". */
+/* Tokens from apps/web/DESIGN.md. Only `lamp` (the accent) means "you can act". */
 @import 'tailwindcss';
 
-@theme {
-  --color-night: #0f1b2d;
-  --color-fog: #172740;
-  --color-mist: #243a5e;
-  --color-frost: #e9eff7;
-  --color-haze: #9db0cb;
-  --color-lamp: #f5b041;
-  --color-lamp-deep: #d9902a;
-  --color-ember: #ff8a73;
-  --color-ice: #8fd3f4;
+/*
+ * THE ACCENT COLOUR. Change this one value to re-colour every action, the lit stories ring,
+ * focus rings and the active tab underline. Text on the accent stays black, so pick a light,
+ * saturated colour (amber, orange, yellow, light green, light blue).
+ */
+:root {
+  --accent: #f5b041;
+}
+
+@theme inline {
+  /* Black theme (20 Dec redesign): true black page, two raised greys, one accent. */
+  --color-night: #000000;
+  --color-fog: #141414;
+  --color-mist: #262626;
+  --color-frost: #f5f5f5;
+  --color-haze: #a8a8a8;
+  --color-lamp: var(--accent);
+  --color-lamp-deep: color-mix(in oklab, var(--accent) 82%, black);
+  --color-ember: #ff6b5e;
+  --color-ice: #4cc38a;
 
   --font-sans:
     'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible', system-ui, sans-serif;
@@ -87,12 +97,12 @@
     background: var(--color-lamp);
     color: var(--color-night);
     box-shadow:
-      0 0 0 1px rgb(245 176 65 / 0.35),
-      0 8px 28px -6px rgb(245 176 65 / 0.45);
+      0 0 0 1px color-mix(in oklab, var(--accent) 35%, transparent),
+      0 8px 28px -6px color-mix(in oklab, var(--accent) 45%, transparent);
   }
 
   .lit:hover {
-    background: #f8bd5a;
+    background: color-mix(in oklab, var(--accent) 88%, white);
   }
 
   .lit:active {
@@ -191,4 +201,165 @@
 .maplibregl-map .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button {
   background-color: transparent;
   filter: invert(1);
+}
+
+/* Skeleton loading (20 Dec): grey blocks with one soft band sweeping across, in solid colour,
+   no gradient. Shown while the feed, a profile or a request loads. */
+@keyframes skeleton-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-fog);
+}
+
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: rgb(255 255 255 / 0.05);
+  filter: blur(12px);
+  animation: skeleton-sweep 1.4s ease-in-out infinite;
+}
+
+/* Tabs: the underline slides to the tab you choose (components/ui/tabs.tsx). */
+.tab-underline {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-lamp);
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Stories: a lit ring means something is happening now that you can join. */
+.story-ring {
+  padding: 3px;
+  border-radius: 9999px;
+  background: var(--color-mist);
+}
+
+.story-ring[data-lit='true'] {
+  background: var(--color-lamp);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+    display: none;
+  }
+
+  .tab-underline {
+    transition: none;
+  }
+}
+
+/* Sidebar folding and the phone drawer: motion answers the menu button, nothing else. */
+.sidebar {
+  transition: width 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+.content-offset {
+  transition: padding-left 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+.drawer {
+  animation: drawer-in 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+.drawer-scrim {
+  animation: scrim-in 220ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .content-offset {
+    transition: none;
+  }
+  .drawer,
+  .drawer-scrim {
+    animation: none;
+  }
+}
+
+/* Sign-in: snow drifting down behind the form, and the mark building itself once. */
+.snowflake {
+  position: absolute;
+  top: -12px;
+  border-radius: 9999px;
+  background: var(--color-frost);
+  animation-name: snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes snow-fall {
+  to {
+    transform: translate3d(var(--drift, 0), 105vh, 0);
+  }
+}
+
+.mark-house {
+  animation: mark-rise 520ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.mark-window {
+  animation: window-light 420ms ease-out 480ms both;
+}
+.mark-bars {
+  stroke-dasharray: 1;
+  animation: mark-draw 420ms ease-out 860ms both;
+}
+@keyframes mark-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes mark-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+/* The name and form follow the mark in, once. */
+.intro-rise {
+  animation: intro-rise 520ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+@keyframes intro-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowflake,
+  .mark-house,
+  .mark-window,
+  .mark-bars,
+  .intro-rise {
+    animation: none;
+  }
+  .snowflake {
+    display: none;
+  }
 }

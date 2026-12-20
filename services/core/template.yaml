@@ -20,6 +20,11 @@ Parameters:
     Type: String
     Default: http://localhost:5173
     Description: Extra origin CORS allows, e.g. the local dev server (the Amplify domain is always allowed)
+  TimeScale:
+    Type: Number
+    Default: 60
+    AllowedValues: [1, 60]
+    Description: Incident timers are divided by this in dev (demo mode, rule 6). Prod always uses 1.
 
 Conditions:
   IsDev: !Equals [!Ref Stage, dev]
@@ -655,6 +660,347 @@ Resources:
             ApiId: !Ref HttpApi
             Method: POST
             Path: '/mission-requests/{requestId}/decline'
+
+  # ---------------------------------------------------------------- Incident engine (P3 for P2)
+  # Reports, incidents, places, timers, exact locations and the manager queue.
+  # Plan and decisions: docs/plans/incident-engine.md. Logged in AGENT_COMMUNICATION.md (rule 3).
+
+  # META, PLACE#<user> and OFFER#<user> items per incident (design §5.1).
+  IncidentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub frostlink-${Stage}-incidents
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+        - { AttributeName: areaKey, AttributeType: S }
+        - { AttributeName: updatedAt, AttributeType: S }
+        - { AttributeName: personKey, AttributeType: S }
+        - { AttributeName: personSort, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: byArea # sparse: only META carries areaKey
+          KeySchema:
+            - { AttributeName: areaKey, KeyType: HASH }
+            - { AttributeName: updatedAt, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+        - IndexName: byPerson # REPORTER#<user> on META, OFFER#<user> on offers
+          KeySchema:
+            - { AttributeName: personKey, KeyType: HASH }
+            - { AttributeName: personSort, KeyType: RANGE }
+          Projection: { ProjectionType: ALL } # list views read whole META and offer items
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      DeletionProtectionEnabled: !If [IsDev, false, true]
+
+  # One item per state change, written in the same transaction (rule 1). The stream is the outbox
+  # that notify reads through Pipes and EventBridge (NOT-1); core never calls notify (rule 4).
+  EventsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub frostlink-${Stage}-events
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      StreamSpecification:
+        StreamViewType: NEW_IMAGE
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      DeletionProtectionEnabled: !If [IsDev, false, true]
+
+  # Exact points (SAF-3). Only ReportsFunction writes and IncidentLocationFunction reads (rule 2).
+  SecureLocationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub frostlink-${Stage}-secure-locations
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      DeletionProtectionEnabled: !If [IsDev, false, true]
+
+  # Who viewed an exact location and why (TRU-5). Kept 90 days (TTL), no location inside.
+  AccessLogTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub frostlink-${Stage}-access-log
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+
+  # Incidents, places, offers and events, written together in one transaction (rule 1).
+  IncidentsWriteAccessPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Incident engine - read and transactionally write Incidents and Events
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action:
+              - dynamodb:GetItem
+              - dynamodb:PutItem
+              - dynamodb:UpdateItem
+              - dynamodb:ConditionCheckItem
+              - dynamodb:Query
+              - dynamodb:BatchGetItem
+            Resource:
+              - !GetAtt IncidentsTable.Arn
+              - !Sub '${IncidentsTable.Arn}/index/*'
+              - !GetAtt EventsTable.Arn
+
+  # One generic timer machine (decision D3): every function that sets a timer may start it.
+  # The ARN is built from the name, not !Ref, so the machine and the timer function do not form
+  # a dependency cycle.
+  TimerStartPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Incident engine - schedule a timer (start a TimerStateMachine execution)
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: states:StartExecution
+            Resource: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:frostlink-${Stage}-timers'
+
+  # Waits until dueAt, then hands the task to IncidentTimersFunction. Execution names are
+  # deterministic, so scheduling the same timer twice starts one execution (rule 5).
+  TimerStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: !Sub frostlink-${Stage}-timers
+      Type: STANDARD
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref IncidentTimersFunction
+      DefinitionSubstitutions:
+        TimerFunctionArn: !GetAtt IncidentTimersFunction.Arn
+      Definition:
+        Comment: FrostLink incident timer - wait, then run the task once (it re-checks state)
+        StartAt: WaitUntilDue
+        States:
+          WaitUntilDue:
+            Type: Wait
+            TimestampPath: $.dueAt
+            Next: RunTimer
+          RunTimer:
+            Type: Task
+            Resource: arn:aws:states:::lambda:invoke
+            Parameters:
+              FunctionName: ${TimerFunctionArn}
+              Payload.$: $.task
+            Retry:
+              - ErrorEquals: [States.ALL]
+                IntervalSeconds: 2
+                MaxAttempts: 5
+                BackoffRate: 2
+            End: true
+
+  IncidentTimersFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-incident-timers
+      Handler: index.handler
+      CodeUri: dist/incident-timers/
+      Description: Runs due incident timers (waves, deadlines, check-ins, 12 h confirm; rule 5)
+      Timeout: 30
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+          INCIDENTS_TABLE: !Ref IncidentsTable
+          EVENTS_TABLE: !Ref EventsTable
+          TIMER_STATE_MACHINE_ARN: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:frostlink-${Stage}-timers'
+          TIME_SCALE: !If [IsDev, !Ref TimeScale, '1']
+      Policies:
+        - !Ref UsersAccessPolicy
+        - !Ref IncidentsWriteAccessPolicy
+        - !Ref TimerStartPolicy
+
+  ReportsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-reports
+      Handler: index.handler
+      CodeUri: dist/reports/
+      Description: POST /reports (REP-1…REP-7, SAF-3)
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+          INCIDENTS_TABLE: !Ref IncidentsTable
+          EVENTS_TABLE: !Ref EventsTable
+          SECURE_LOCATIONS_TABLE: !Ref SecureLocationsTable
+          TIMER_STATE_MACHINE_ARN: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:frostlink-${Stage}-timers'
+          TIME_SCALE: !If [IsDev, !Ref TimeScale, '1']
+      Policies:
+        - !Ref UsersAccessPolicy
+        - !Ref IdempotencyAccessPolicy
+        - !Ref IncidentsWriteAccessPolicy
+        - !Ref TimerStartPolicy
+        - Statement: # write-only: this function never reads an exact location back (rule 2)
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt SecureLocationsTable.Arn
+      Events:
+        CreateReport:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: /reports }
+
+  IncidentsReadFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-incidents-read
+      Handler: index.handler
+      CodeUri: dist/incidents-read/
+      Description: GET /incidents, GET /incidents/{incidentId} (STA-1, STA-2)
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+          INCIDENTS_TABLE: !Ref IncidentsTable
+          EVENTS_TABLE: !Ref EventsTable
+      Policies:
+        - !Ref UsersAccessPolicy
+        - DynamoDBReadPolicy:
+            TableName: !Ref IncidentsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref EventsTable
+      Events:
+        ListIncidents:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: /incidents }
+        GetIncident:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: '/incidents/{incidentId}' }
+
+  IncidentsWriteFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-incidents-write
+      Handler: index.handler
+      CodeUri: dist/incidents-write/
+      Description: POST accept, start, check-in, release, finish, confirm, cancel (MAT-3…DEL-4)
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+          INCIDENTS_TABLE: !Ref IncidentsTable
+          EVENTS_TABLE: !Ref EventsTable
+          TIMER_STATE_MACHINE_ARN: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:frostlink-${Stage}-timers'
+          TIME_SCALE: !If [IsDev, !Ref TimeScale, '1']
+      Policies:
+        - !Ref UsersAccessPolicy
+        - !Ref IdempotencyAccessPolicy
+        - !Ref IncidentsWriteAccessPolicy
+        - !Ref TimerStartPolicy
+      Events:
+        Accept:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: '/incidents/{incidentId}/accept' }
+        Start:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: '/incidents/{incidentId}/start' }
+        CheckIn:
+          Type: HttpApi
+          Properties:
+            { ApiId: !Ref HttpApi, Method: POST, Path: '/incidents/{incidentId}/check-in' }
+        Release:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: '/incidents/{incidentId}/release' }
+        Finish:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: '/incidents/{incidentId}/finish' }
+        Confirm:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: '/incidents/{incidentId}/confirm' }
+        Cancel:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: '/incidents/{incidentId}/cancel' }
+
+  # The only HTTP function that may read an exact location (rule 2, TRU-5).
+  IncidentLocationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-incident-location
+      Handler: index.handler
+      CodeUri: dist/incident-location/
+      Description: GET /incidents/{incidentId}/location (TRU-4, TRU-5, TRU-6, SAF-3)
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+          INCIDENTS_TABLE: !Ref IncidentsTable
+          EVENTS_TABLE: !Ref EventsTable
+          SECURE_LOCATIONS_TABLE: !Ref SecureLocationsTable
+          ACCESS_LOG_TABLE: !Ref AccessLogTable
+      Policies:
+        - !Ref UsersAccessPolicy
+        - DynamoDBReadPolicy:
+            TableName: !Ref IncidentsTable
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt SecureLocationsTable.Arn
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt AccessLogTable.Arn
+      Events:
+        GetLocation:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: '/incidents/{incidentId}/location' }
+
+  ManagerIncidentsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-manager-incidents
+      Handler: index.handler
+      CodeUri: dist/manager-incidents/
+      Description: GET /manager/queue, POST /manager/incidents/{incidentId}/decision (MAN-1…MAN-3)
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+          INCIDENTS_TABLE: !Ref IncidentsTable
+          EVENTS_TABLE: !Ref EventsTable
+          TIMER_STATE_MACHINE_ARN: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:frostlink-${Stage}-timers'
+          TIME_SCALE: !If [IsDev, !Ref TimeScale, '1']
+      Policies:
+        - !Ref UsersAccessPolicy
+        - !Ref IdempotencyAccessPolicy
+        - !Ref IncidentsWriteAccessPolicy
+        - !Ref TimerStartPolicy
+      Events:
+        ManagerQueue:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: /manager/queue }
+        ManagerDecision:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: '/manager/incidents/{incidentId}/decision'
 
   # ---------------------------------------------------------------- Shared config (P1)
 

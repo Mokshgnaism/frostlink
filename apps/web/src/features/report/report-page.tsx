@@ -11,6 +11,7 @@ import {
   needsEmergencyCall,
   type LatLng,
   type ReportLocation,
+  type ReportReceipt,
   type ReportType,
   type YesNoUnsure,
 } from '@frostlink/shared';
@@ -323,10 +324,11 @@ export function ReportPage() {
     setSending(true);
     setSendError(null);
     try {
-      await api.post('/reports', parsed.data, idempotencyKey);
+      const sent = await api.post<ReportReceipt>('/reports', parsed.data, idempotencyKey);
       await clearDraft();
       toast(t('report.sent'));
-      await navigate('/');
+      // The reporter lands on the status page, so they can see someone is coming (STA-1).
+      await navigate(`/incidents/${sent.body.incident.incidentId}`);
     } catch (error) {
       setSendError(
         error instanceof ApiError && error.code === 'NETWORK'

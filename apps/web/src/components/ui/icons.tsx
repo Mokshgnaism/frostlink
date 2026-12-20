@@ -186,6 +186,21 @@ export const PlusIcon = (props: IconProps) => (
   </Stroke>
 );
 
+/** Menu: three lines, to open and close the sidebar. */
+export const MenuIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <path d="M4 6h16M4 12h16M4 18h16" />
+  </Stroke>
+);
+
+/** Requests: a clipboard with two lines, for "my reports and offers". */
+export const RequestsIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <path d="M9 4.5h6M8 4.5H6.5a1.5 1.5 0 0 0-1.5 1.5v13a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H16" />
+    <path d="M9 3.5h6v2.5H9zM8.5 11h7M8.5 15h4.5" />
+  </Stroke>
+);
+
 // ---------------------------------------------------------------- mission-type pictograms
 
 /** Collect: a stack of folded blankets. */

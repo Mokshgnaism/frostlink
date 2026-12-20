@@ -478,6 +478,16 @@ notifier: for each recipient → Put Inbox (attribute_not_exists) → if new, Po
 - In-app camera (`<input capture="environment">`) records time and GPS at capture; gallery photos are labelled "not live". A web app cannot prove a photo is live; the label says what the app saw, not more.
 - **P1:** S3 event → Lambda → Rekognition `DetectFaces` → faces blurred with `sharp` before the photo becomes viewable (`SAF-5`).
 
+### 6.13 As built, 20 Dec: where the incident engine differs from §6.1–§6.9
+
+Built by P3 for P2 on `feature/incident-engine`; full reasons in [docs/plans/incident-engine.md](docs/plans/incident-engine.md) §3. Where this list and §6.1–§6.9 disagree, this list describes the code.
+
+- **§6.1 / §6.4, one guard for every change (D1).** Each change is one `TransactWriteItems`: META conditioned on `state` and an optimistic `version` (set to `version + 1`), the Event (`attribute_not_exists(sk)`), and any place, offer and user-link items. On a lost race the domain re-reads and retries, up to 6 times. This replaces `ADD placesTaken 1`; MAT-3 stays exact because a retry re-reads `placesTaken` and refuses with `PLACES_FULL`. User-link conditions (`activeIncidentId`, `suspended`, approval expiry, `openReports < 3`) sit in the same transaction and never touch the user's `version`.
+- **§6.3, §6.5, §6.6, one timer machine (D3).** One Standard state machine `frostlink-<stage>-timers` (`Wait` until `dueAt`, then invoke `incident-timers` with the task), started once per deadline. The execution name comes from the task (e.g. `wave-<id>-e2-w3`), so starting it twice is a no-op. It replaces the separate Search and Place workflows and the Scheduler deadlines: second precision for demo mode (`TIME_SCALE`), and every handler re-reads state, so a stale timer changes nothing (rule 5). New runtime dependency: `@aws-sdk/client-sfn` (Step Functions was already in §4).
+- **§6.9, queue computed, not indexed (D11).** `GET /manager/queue` builds the queue from the area's incidents (`byArea`) and applicants (`byAreaStatus`), with the same priorities 1–6; ties oldest first. No `managerQueue` GSI or `queueKey`. Decisions (`REOPEN`, `CLOSE`, `SET_PLACES`, `RELEASE_LOCATION`) need a 3–500-character reason, stored as `note` on the Event (MAN-3).
+- **§6.7, release on META (D12).** A sensitive incident's manager release is `locationRelease { by, at }` on META. Check 4 reads it with the other checks; the access log is written before the point is returned.
+- **§6.2, no duplicate check yet (D8).** `POST /reports` creates the incident directly (cut line). A report outside every area is created `ESCALATED` for the managers.
+
 ---
 
 ## 7. API
@@ -667,3 +677,5 @@ These are points where the requirements are silent or contradict themselves. The
 | v3 → v4 | Two Search workflows could run at once after a reopen. Released volunteers could never re-accept. `REP-7` had no counter. Dedup worker lacked write permission. Three internal inconsistencies | Episode guard, attempt IDs, `openReports` counter, permission and text fixes |
 
 A fifth review found only wording-level issues.
+
+As built (20 Dec, Mahi_agent): building the incident loop changed four mechanisms, recorded in §6.13 (one version guard per change, one timer state machine, the queue computed in the domain, the location release on META).

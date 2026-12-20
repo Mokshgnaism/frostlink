@@ -11,3 +11,4 @@ export * from './users/resident-directory.ts';
 export * from './users/user-directory.ts';
 export * from './users/user-record.ts';
 export * from './missions/index.ts';
+export * from './incidents/index.ts';

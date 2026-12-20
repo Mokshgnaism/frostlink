@@ -27,6 +27,8 @@ await writeFile(
     `VITE_WEB_CLIENT_ID=${webClientId}`,
     `VITE_STAGE=${stage}`,
     `VITE_MAP_KEY=${mapKey.Key ?? ''}`,
+    // POST /reports is deployed (P3 incident engine, 20 Dec): the report form sends.
+    'VITE_REPORTS_LIVE=true',
     '',
   ].join('\n'),
 );

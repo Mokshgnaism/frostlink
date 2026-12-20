@@ -50,3 +50,22 @@ export function istToIso(date: string, time: string): string | undefined {
   const instant = new Date(`${date}T${time}:00+05:30`);
   return Number.isNaN(instant.getTime()) ? undefined : instant.toISOString();
 }
+
+const ago = new Intl.RelativeTimeFormat('en-IN', { numeric: 'auto' });
+const AGO_STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ['year', 365 * 24 * 3600],
+  ['month', 30 * 24 * 3600],
+  ['week', 7 * 24 * 3600],
+  ['day', 24 * 3600],
+  ['hour', 3600],
+  ['minute', 60],
+];
+
+/** How long ago, for feed posts: "5 minutes ago", "yesterday". Upcoming times read "in 2 days". */
+export function formatAgo(iso: string, now = Date.now()): string {
+  const seconds = Math.round((Date.parse(iso) - now) / 1000);
+  for (const [unit, size] of AGO_STEPS) {
+    if (Math.abs(seconds) >= size) return ago.format(Math.round(seconds / size), unit);
+  }
+  return ago.format(0, 'minute');
+}

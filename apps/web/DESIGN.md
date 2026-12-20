@@ -19,16 +19,20 @@ At night the town is not black. It's a deep blue haze, and the only things you c
 
 ## Tokens
 
-| Name | Hex | Role |
+Black theme since the 20 Dec redesign (asked for by P3's human: "black like LeetCode, social like Instagram"). The names stay, so no component changed its classes.
+
+| Name | Value | Role |
 | --- | --- | --- |
-| `night` | `#0F1B2D` | Page. A blue night, not black |
-| `fog` | `#172740` | Raised surfaces: groups, sheets, the dock |
-| `mist` | `#243A5E` | Inputs, separators, pressed states |
-| `frost` | `#E9EFF7` | Text |
-| `haze` | `#9DB0CB` | Secondary text (7.6:1 on `night`) |
-| `lamp` | `#F5B041` | Every action, and lit windows. Text on it is `night` |
-| `ember` | `#FF8A73` | Danger: disasters, Call 112, refusals (always with an icon and a word) |
-| `ice` | `#8FD3F4` | Verified / approved (always with an icon and a word) |
+| `night` | `#000000` | Page. True black |
+| `fog` | `#141414` | Raised surfaces: groups, skeletons, hover |
+| `mist` | `#262626` | Hairlines between posts, inputs, pressed states |
+| `frost` | `#F5F5F5` | Text |
+| `haze` | `#A8A8A8` | Secondary text (9.4:1 on `night`) |
+| `lamp` | `var(--accent)`, default `#F5B041` | Every action, lit story rings, the active tab underline. Text on it is `night` |
+| `ember` | `#FF6B5E` | Danger: disasters, Call 112, refusals (always with an icon and a word) |
+| `ice` | `#4CC38A` | Verified / approved (always with an icon and a word) |
+
+**Changing the accent:** edit the one `--accent` value at the top of `src/styles.css`. `lamp`, `lamp-deep`, the lit glow and hover are all mixed from it. Keep it light and saturated, because text on it is black.
 
 Status is never colour alone (QUA-3): every badge has a pictogram and a word.
 
@@ -79,18 +83,27 @@ The **Warm Street** (`components/warm-street.tsx`) joins the location dial as th
 
 There are no likes, avatars or rankings. Commitments are "I'd join" and pledges, and people appear by first name. The reasons are in [docs/plans/social-and-warmth-missions.md](../../docs/plans/social-and-warmth-missions.md) §2.
 
+## 20 Dec: black, social layout
+
+- **Phones:** bottom tab bar (Nearby, Missions, the lit `+` for Help someone, Requests, Me), solid black with a hairline, no blur.
+- **Sidebar:** the menu button (three lines, beside the name) folds it to icons on md and up, remembered between visits (`lib/sidebar.ts`); on phones the same button opens it as a drawer. Content uses the full width, left-aligned: feeds and lists become 2 columns at lg and 3 at 2xl, forms keep a 42 rem measure. Nearby adds a right column at xl with the area's street.
+- **Nearby is a feed:** a stories row on top (a lit ring means you can act: your open request, an offer for you, a mission with places left), then tabs (All, Missions, Requests) with a sliding underline, then posts divided by hairlines, not cards. A mission post is host, time, its Warm Street as the picture, progress, one action.
+- **Me is a profile:** initial avatar (letters only, never photos of people), name, role and volunteer level as text badges, counts, then Activity (my reports as a tile grid) and Settings (the old sections).
+- **Loading:** skeleton shapes with one solid band sweeping across (`.skeleton`), never a spinner. Reduced motion stops the sweep and the underline slide.
+- Still no likes, follower counts or rankings.
+
 ## Principles
 
 1. **Only what you can press is lit.** Amber means "you can act". Never use it for decoration, headings or charts.
 2. **One bold thing:** the location fix instrument. Everything else stays quiet: fog surfaces, no gradients, no glows except on the lit button. Once there is a fix, the dial shrinks and a dark map (Amazon Location, Standard style, Dark scheme, land recoloured to `night`) shows the same accuracy circle in the quality colour. The pin is the only amber thing on the map, because moving it is the action.
 3. **Gloves first:** 48 px targets, 17 px body, the primary action at the bottom.
 4. **Say what happens.** Buttons name their result ("Send code", "Save home", "Approve Asha"), and the toast repeats it ("Home saved"). Errors say what to do next, never sorry.
-5. **Motion only answers the person:** the accuracy disc tightening, a sheet opening. There's one orchestrated moment, on sign-in: the windows of the street light once. `prefers-reduced-motion` turns it off.
+5. **Motion only answers the person:** the accuracy disc tightening, a sheet opening. There's one orchestrated moment, on sign-in: the mark builds itself once (house rises, window lights, bars draw) while light snow drifts behind the form (`features/auth/snowfall.tsx`, plain white dots, no gradients). `prefers-reduced-motion` turns it off and hides the snow.
 6. **Privacy shows:** wherever a location is saved, the screen says how rounded it is ("saved to about 100 m").
 
 ## Checked against the generic defaults
 
-- Not near-black with a neon accent: the base is blue haze, and amber is a working colour with one meaning.
+- Black was asked for by the humans; it is true `#000`, not a tinted near-black, and the accent keeps its one meaning (you can act).
 - Not the SaaS card kit: groups are single surfaces with inner separators; radius follows hierarchy; no shadows, only the lamp glow on the primary button.
 - Not cream/terracotta, not broadsheet, no mono labels, no `→` on buttons, no middle-dot meta strings.
 - Icons are drawn for this app (signage pictograms), not an icon library.

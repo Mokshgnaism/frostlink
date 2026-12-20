@@ -1,25 +1,53 @@
-// The four places of the app (plan §2). "Help someone" sits in the middle as the one lit
-// control: reporting is always one tap away, but the app is about the neighbourhood.
-import type { ReactNode } from 'react';
+// The app's places (plan §2), in two shapes from one list:
+// - phones: a bottom bar, with "Help someone" as the one lit control in the middle;
+// - the sidebar: on tablets and laptops it sits on the left and the menu button (three lines,
+//   beside the name) folds it to icons; on phones the same button opens it as a drawer.
+// Reporting is always one tap away, but the app opens on the neighbourhood.
+import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink } from 'react-router';
-import { FireIcon, PersonIcon, PlusIcon, StreetIcon } from './icons.tsx';
+import { Link, NavLink } from 'react-router';
+import { useMe } from '../../lib/queries.ts';
+import { setDrawer, toggleSidebar, useSidebar } from '../../lib/sidebar.ts';
+import {
+  CrossIcon,
+  FireIcon,
+  MenuIcon,
+  PersonIcon,
+  PlusIcon,
+  RequestsIcon,
+  ShieldIcon,
+  StreetIcon,
+  WindowMark,
+} from './icons.tsx';
 
-function Tab({
-  to,
-  label,
-  icon,
-  end = false,
-}: {
+interface Place {
   to: string;
   label: string;
   icon: ReactNode;
   end?: boolean;
-}) {
+}
+
+function usePlaces() {
+  const { t } = useTranslation();
+  const me = useMe();
+  const isManager = me.data?.role === 'MANAGER' || me.data?.role === 'ADMIN';
+  const main: Place[] = [
+    { to: '/', label: t('nav.nearby'), icon: <StreetIcon />, end: true },
+    { to: '/missions', label: t('nav.missions'), icon: <FireIcon /> },
+    { to: '/incidents', label: t('nav.requests'), icon: <RequestsIcon /> },
+  ];
+  const extra: Place[] = isManager
+    ? [{ to: '/manage/queue', label: t('nav.queue'), icon: <ShieldIcon /> }]
+    : [];
+  const profile: Place = { to: '/me', label: t('nav.me'), icon: <PersonIcon /> };
+  return { main, extra, me: profile };
+}
+
+function BarTab({ place }: { place: Place }) {
   return (
     <NavLink
-      to={to}
-      end={end}
+      to={place.to}
+      end={place.end ?? false}
       className={({ isActive }) =>
         `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-field text-xs font-semibold ${
           isActive ? 'text-frost' : 'text-haze hover:text-frost'
@@ -28,9 +56,9 @@ function Tab({
     >
       {({ isActive }) => (
         <>
-          {icon}
+          {place.icon}
           <span className={isActive ? 'border-b-2 border-lamp' : 'border-b-2 border-transparent'}>
-            {label}
+            {place.label}
           </span>
         </>
       )}
@@ -38,25 +66,194 @@ function Tab({
   );
 }
 
+/** Phones only (below md). */
 export function TabBar() {
   const { t } = useTranslation();
+  const places = usePlaces();
+  const [nearby, missions, requests] = places.main;
   return (
     <nav
       aria-label={t('nav.label')}
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-mist/60 bg-night/95 backdrop-blur-sm"
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-mist bg-night md:hidden"
     >
-      <div className="mx-auto flex max-w-md items-center gap-1 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <Tab to="/" end label={t('nav.nearby')} icon={<StreetIcon />} />
-        <Tab to="/missions" label={t('nav.missions')} icon={<FireIcon />} />
+      <div className="mx-auto flex max-w-xl items-center gap-1 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        {nearby ? <BarTab place={nearby} /> : null}
+        {missions ? <BarTab place={missions} /> : null}
         <NavLink
           to="/report"
-          className="lit mx-1 flex h-12 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold"
+          aria-label={t('nav.help')}
+          className="lit mx-1 grid size-12 shrink-0 place-items-center rounded-full"
         >
-          <PlusIcon size={20} />
-          {t('nav.help')}
+          <PlusIcon size={24} />
         </NavLink>
-        <Tab to="/me" label={t('nav.me')} icon={<PersonIcon />} />
+        {requests ? <BarTab place={requests} /> : null}
+        <BarTab place={places.me} />
       </div>
     </nav>
+  );
+}
+
+function SideLink({ place, expanded }: { place: Place; expanded: boolean }) {
+  return (
+    <NavLink
+      to={place.to}
+      end={place.end ?? false}
+      title={expanded ? undefined : place.label}
+      onClick={() => {
+        setDrawer(false);
+      }}
+      className={({ isActive }) =>
+        `flex min-h-12 items-center gap-4 rounded-field px-3 transition-colors hover:bg-fog ${
+          isActive ? 'bg-fog font-bold text-frost' : 'text-frost/85'
+        }`
+      }
+    >
+      {({ isActive }) => (
+        <>
+          <span className={`shrink-0 ${isActive ? 'text-lamp' : ''}`}>{place.icon}</span>
+          {expanded ? <span className="truncate">{place.label}</span> : null}
+        </>
+      )}
+    </NavLink>
+  );
+}
+
+/** The three-line button. On phones it opens the drawer; from md up it folds the sidebar. */
+export function MenuButton({ className = '' }: { className?: string }) {
+  const { t } = useTranslation();
+  const { open } = useSidebar();
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setDrawer(true);
+        }}
+        aria-label={t('nav.open')}
+        className={`grid size-12 shrink-0 place-items-center rounded-field text-frost hover:bg-fog md:hidden ${className}`}
+      >
+        <MenuIcon />
+      </button>
+      <button
+        type="button"
+        onClick={toggleSidebar}
+        aria-label={open ? t('nav.collapse') : t('nav.expand')}
+        aria-expanded={open}
+        className={`hidden size-12 shrink-0 place-items-center rounded-field text-frost hover:bg-fog md:grid ${className}`}
+      >
+        <MenuIcon />
+      </button>
+    </>
+  );
+}
+
+function SideContent({ expanded, drawer }: { expanded: boolean; drawer: boolean }) {
+  const { t } = useTranslation();
+  const places = usePlaces();
+  return (
+    <>
+      <div className={`mb-6 flex items-center gap-1 ${expanded ? '' : 'justify-center'}`}>
+        {drawer ? (
+          <button
+            type="button"
+            onClick={() => {
+              setDrawer(false);
+            }}
+            aria-label={t('nav.close')}
+            className="grid size-12 shrink-0 place-items-center rounded-field hover:bg-fog"
+          >
+            <CrossIcon />
+          </button>
+        ) : (
+          <MenuButton />
+        )}
+        {expanded ? (
+          <Link
+            to="/"
+            onClick={() => {
+              setDrawer(false);
+            }}
+            className="flex min-w-0 items-center gap-2.5 rounded-field px-1"
+          >
+            <WindowMark size={30} />
+            <span className="sign truncate text-xl">{t('app.name')}</span>
+          </Link>
+        ) : null}
+      </div>
+      <div className="flex flex-col gap-1">
+        {places.main.map((place) => (
+          <SideLink key={place.to} place={place} expanded={expanded} />
+        ))}
+        {places.extra.map((place) => (
+          <SideLink key={place.to} place={place} expanded={expanded} />
+        ))}
+        <NavLink
+          to="/report"
+          title={expanded ? undefined : t('nav.help')}
+          onClick={() => {
+            setDrawer(false);
+          }}
+          className={`lit mt-3 flex min-h-12 items-center gap-2 rounded-field font-bold ${
+            expanded ? 'px-3' : 'justify-center'
+          }`}
+        >
+          <PlusIcon />
+          {expanded ? <span className="truncate">{t('nav.help')}</span> : null}
+        </NavLink>
+      </div>
+      <div className="mt-auto">
+        <SideLink place={places.me} expanded={expanded} />
+      </div>
+    </>
+  );
+}
+
+/** The left sidebar from md up (open or folded), and the drawer on phones. */
+export function SideNav() {
+  const { t } = useTranslation();
+  const { open, drawer } = useSidebar();
+
+  // Escape closes the drawer, as any sheet does.
+  useEffect(() => {
+    if (!drawer) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDrawer(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [drawer]);
+
+  return (
+    <>
+      <nav
+        aria-label={t('nav.label')}
+        className={`sidebar fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-mist bg-night px-3 py-4 md:flex ${
+          open ? 'w-64' : 'w-[4.5rem]'
+        }`}
+      >
+        <SideContent expanded={open} drawer={false} />
+      </nav>
+
+      {drawer ? (
+        <div className="fixed inset-0 z-40 md:hidden">
+          <button
+            type="button"
+            aria-label={t('nav.close')}
+            className="drawer-scrim absolute inset-0 bg-black/70"
+            onClick={() => {
+              setDrawer(false);
+            }}
+          />
+          <nav
+            aria-label={t('nav.label')}
+            className="drawer absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-mist bg-night px-3 py-4"
+          >
+            <SideContent expanded drawer />
+          </nav>
+        </div>
+      ) : null}
+    </>
   );
 }
