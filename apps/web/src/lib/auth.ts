@@ -48,6 +48,25 @@ export async function sendCode(email: string): Promise<void> {
   }
 }
 
+/**
+ * Seeded test accounts (`@example.com`) can't receive email, so for demos they sign in with the
+ * shared test password instead (dev only: the accounts exist only in the dev pool).
+ */
+export function isTestAccount(email: string): boolean {
+  return email.trim().toLowerCase().endsWith('@example.com');
+}
+
+/** Returns true when the password signed the test account in. */
+export async function signInWithPassword(email: string, password: string): Promise<boolean> {
+  await signOut().catch(() => undefined);
+  const result = await signIn({
+    username: email.trim(),
+    password,
+    options: { authFlowType: 'USER_AUTH', preferredChallenge: 'PASSWORD' },
+  });
+  return result.isSignedIn;
+}
+
 /** Returns true when the code signed the person in. */
 export async function confirmCode(code: string): Promise<boolean> {
   const result = await confirmSignIn({ challengeResponse: code });

@@ -29,8 +29,13 @@
     "resendIn": "Send a new code in {{seconds}} s",
     "resend": "Send a new code",
     "changeEmail": "Use a different email",
+    "passwordTitle": "Test account",
+    "passwordHint": "{{email}} is a demo account that can't receive email. Enter the shared test password.",
+    "passwordLabel": "Test password",
+    "signInWithPassword": "Sign in",
     "errors": {
       "email": "Enter an email address, like name@college.ac.in.",
+      "wrongPassword": "That password isn't right for this test account.",
       "wrongCode": "That code doesn't match. Check the latest email and try again.",
       "expired": "This code has expired or was already used. Send a new code.",
       "tooMany": "Too many tries. Wait a minute, then send a new code.",

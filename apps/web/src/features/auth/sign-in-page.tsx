@@ -7,7 +7,13 @@ import { useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
 import { Button, TextButton } from '../../components/ui/button.tsx';
 import { FieldError, TextField } from '../../components/ui/fields.tsx';
-import { confirmCode, sendCode, signInErrorKey } from '../../lib/auth.ts';
+import {
+  confirmCode,
+  isTestAccount,
+  sendCode,
+  signInErrorKey,
+  signInWithPassword,
+} from '../../lib/auth.ts';
 import { sessionKey } from '../../lib/session.ts';
 import { MarkIntro } from './mark-intro.tsx';
 import { Snowfall } from './snowfall.tsx';
@@ -99,9 +105,10 @@ export function SignInPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [step, setStep] = useState<'email' | 'code' | 'password'>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const countdown = useCountdown();
@@ -129,7 +136,39 @@ export function SignInPage() {
       setError(t('signIn.errors.email'));
       return;
     }
+    if (isTestAccount(email)) {
+      setPassword('');
+      setError(null);
+      setStep('password');
+      return;
+    }
     await requestCode();
+  }
+
+  async function onPassword(event: SyntheticEvent) {
+    event.preventDefault();
+    if (!password) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (await signInWithPassword(email, password)) {
+        await queryClient.invalidateQueries({ queryKey: sessionKey });
+        await navigate(from, { replace: true });
+      } else {
+        setError(t('signIn.errors.generic'));
+      }
+    } catch (failure) {
+      const name = failure instanceof Error ? failure.name : '';
+      setError(
+        t(
+          name === 'NotAuthorizedException'
+            ? 'signIn.errors.wrongPassword'
+            : `signIn.errors.${signInErrorKey(failure)}`,
+        ),
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function onCode(event: SyntheticEvent) {
@@ -187,6 +226,42 @@ export function SignInPage() {
               <Button type="submit" variant="lit" wide disabled={busy}>
                 {busy ? t('signIn.sending') : t('signIn.sendCode')}
               </Button>
+            </form>
+          ) : step === 'password' ? (
+            <form
+              className="mt-8 space-y-6"
+              onSubmit={(event) => void onPassword(event)}
+              noValidate
+            >
+              <div>
+                <h1 className="sign text-xl">{t('signIn.passwordTitle')}</h1>
+                <p className="mt-2 text-haze">
+                  {t('signIn.passwordHint', { email: email.trim() })}
+                </p>
+              </div>
+              <TextField
+                label={t('signIn.passwordLabel')}
+                type="password"
+                autoComplete="current-password"
+                autoFocus
+                value={password}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  setError(null);
+                }}
+                error={error ?? undefined}
+              />
+              <Button type="submit" variant="lit" wide disabled={busy || !password}>
+                {busy ? t('signIn.verifying') : t('signIn.signInWithPassword')}
+              </Button>
+              <TextButton
+                onClick={() => {
+                  setStep('email');
+                  setError(null);
+                }}
+              >
+                {t('signIn.changeEmail')}
+              </TextButton>
             </form>
           ) : (
             <form className="mt-8" onSubmit={(event) => void onCode(event)} noValidate>
