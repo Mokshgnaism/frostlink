@@ -267,6 +267,14 @@ export const WalletIcon = (props: IconProps) => (
   </Stroke>
 );
 
+/** Bag: a delivery bag with a handle, for Orders (21 Dec). */
+export const BagIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <path d="M5 8h14l-1.2 11.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3L5 8z" />
+    <path d="M9 10V6.5a3 3 0 0 1 6 0V10" />
+  </Stroke>
+);
+
 /** Gift: a wrapped box with a bow, for coins and gifts. */
 export const GiftIcon = (props: IconProps) => (
   <Stroke {...props}>

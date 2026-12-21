@@ -4,7 +4,12 @@ import type {
   VerifyAuthChallengeResponseTriggerEvent,
 } from 'aws-lambda';
 import { describe, expect, it } from 'vitest';
-import { makeHandler as makeCreate, newLoginCode } from './create-auth-challenge.ts';
+import {
+  emailDomain,
+  makeHandler as makeCreate,
+  newLoginCode,
+  redactEmails,
+} from './create-auth-challenge.ts';
 import { handler as define } from './define-auth-challenge.ts';
 import { codesMatch, handler as verify } from './verify-auth-challenge.ts';
 
@@ -84,6 +89,29 @@ describe('6-digit sign-in code (Forgot password, 21 Dec)', () => {
     expect(sent).toHaveLength(1);
   });
 
+  it('a failed email fails the sign-in step, so the app can say so (22 Dec)', async () => {
+    const create = makeCreate({
+      send: () => Promise.reject(new Error('MessageRejected: someone@gmail.com')),
+    });
+    await expect(
+      create({
+        ...base,
+        triggerSource: 'CreateAuthChallenge_Authentication',
+        request: {
+          userAttributes: { email: 'someone@gmail.com' },
+          challengeName: 'CUSTOM_CHALLENGE',
+          session: [],
+          userNotFound: false,
+        },
+        response: {
+          publicChallengeParameters: {},
+          privateChallengeParameters: {},
+          challengeMetadata: '',
+        },
+      }),
+    ).rejects.toThrow('could not be sent');
+  });
+
   it('accepts only the exact code', async () => {
     expect(codesMatch('042917', '042917')).toBe(true);
     expect(codesMatch('042917', ' 042917 ')).toBe(true);
@@ -101,5 +129,14 @@ describe('6-digit sign-in code (Forgot password, 21 Dec)', () => {
       response: { answerCorrect: true },
     };
     expect((await verify(event)).response.answerCorrect).toBe(false);
+  });
+});
+
+describe('code email logs (22 Dec)', () => {
+  it('log only the provider, never the address', () => {
+    expect(emailDomain('Someone@Gmail.com')).toBe('gmail.com');
+    expect(redactEmails('Email address is not verified: someone.x@gmail.com, a@b.co.in')).toBe(
+      'Email address is not verified: ***@gmail.com, ***@b.co.in',
+    );
   });
 });

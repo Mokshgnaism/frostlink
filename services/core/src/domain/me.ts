@@ -7,16 +7,18 @@ import {
   type UserRecord,
 } from '@frostlink/backend';
 import {
+  APPROVAL_DAYS,
   DUTY_BASE_ROUNDING_DEGREES,
-  DUTY_HOURS,
+  DUTY_CELL_PRECISION,
   DomainError,
+  dutyCellKey,
+  geohashEncode,
   HOME_ROUNDING_DEGREES,
   roundLatLng,
   type Me,
   type UpdateMeRequest,
   type VolunteerSelf,
 } from '@frostlink/shared';
-import { findAreaContaining } from './areas.ts';
 import { identityView } from './identity.ts';
 
 function volunteerView(user: UserRecord, now: Date): VolunteerSelf | null {
@@ -49,6 +51,7 @@ function volunteerView(user: UserRecord, now: Date): VolunteerSelf | null {
     },
     activeIncidentId: user.activeIncidentId,
     confirmedJobs: user.confirmedJobs,
+    deliveryPartner: user.deliveryPartner,
   };
 }
 
@@ -63,6 +66,7 @@ export function toMe(user: UserRecord, now: Date): Me {
     permanentAddress: user.permanentAddress,
     currentAddress: user.currentAddress,
     country: user.country,
+    gender: user.gender,
     // Verified = a government ID seen through DigiLocker (21 Dec).
     verified: user.identity !== null,
     identity: identityView(user),
@@ -80,12 +84,12 @@ const HOUR_MS = 60 * 60 * 1000;
 
 /**
  * PUT /me (VOL-1, VOL-2; p1 doc §3.2). Returns the updated profile; the caller saves it.
- * `approvedAreas` are the areas the volunteer is approved for.
+ * `_approvedAreas` is kept for callers; duty no longer depends on areas (21 Dec).
  */
 export function updateMe(
   user: UserRecord,
   request: UpdateMeRequest,
-  approvedAreas: AreaRecord[],
+  _approvedAreas: AreaRecord[],
   now: Date,
 ): UserRecord {
   const next: UserRecord = { ...user };
@@ -96,6 +100,7 @@ export function updateMe(
     next.permanentAddress = request.permanentAddress || null;
   if (request.currentAddress !== undefined) next.currentAddress = request.currentAddress || null;
   if (request.country !== undefined) next.country = request.country;
+  if (request.gender !== undefined) next.gender = request.gender;
   if (request.photoKey !== undefined) {
     if (!request.photoKey.startsWith(profilePhotoPrefix(user.userId))) {
       throw new DomainError('VALIDATION_FAILED', 'Upload the photo first', {
@@ -127,19 +132,15 @@ export function updateMe(
   }
 
   if (request.duty?.onDuty === true) {
-    const area = findAreaContaining(
-      approvedAreas.filter((a) => user.approvalAreaIds.includes(a.areaId)),
-      request.duty.base,
-    );
-    if (!area) {
-      throw new DomainError('OUTSIDE_APPROVED_AREA', 'Duty base is outside your approved areas', {
-        field: 'body.duty.base',
-      });
-    }
-    // Duty length is real time, not divided by TIME_SCALE (p1 doc §3.2).
-    next.onDutyUntil = new Date(now.getTime() + DUTY_HOURS * HOUR_MS).toISOString();
-    next.dutyArea = area.areaId;
-    next.dutyBase = roundLatLng(request.duty.base, DUTY_BASE_ROUNDING_DEGREES);
+    // 21 Dec, at the humans' request: FrostLink works anywhere, so duty is no longer tied to a
+    // pilot area, and it stays on until the volunteer switches it off (or the approval ends).
+    // The index key is the duty base's cell, so a search reads only the cells near a report.
+    const base = roundLatLng(request.duty.base, DUTY_BASE_ROUNDING_DEGREES);
+    next.onDutyUntil =
+      user.approvalExpiresAt ??
+      new Date(now.getTime() + APPROVAL_DAYS * 24 * HOUR_MS).toISOString();
+    next.dutyArea = dutyCellKey(geohashEncode(base, DUTY_CELL_PRECISION));
+    next.dutyBase = base;
   } else if (request.duty?.onDuty === false) {
     // Going off duty deletes the base (SAF-8) and leaves the byAreaDuty index (VOL-2).
     next.onDutyUntil = null;

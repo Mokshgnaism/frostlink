@@ -10,6 +10,7 @@ import type {
   VolunteerApplicationRequest,
   VolunteerDecisionRequest,
 } from '@frostlink/shared';
+import { DUTY_CELL_PRECISION, dutyCellKey, geohashEncode } from '@frostlink/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   changeManager,
@@ -309,7 +310,7 @@ describe('PUT /me', () => {
     });
   });
 
-  it('VOL-2: going on duty sets a 4-hour window, the area and a base rounded to ~100 m', async () => {
+  it('VOL-2 (21 Dec): duty stays on until switched off, keyed by the base cell, ~100 m base', async () => {
     const volunteer = await approvedVolunteer();
     const me = await updateMyProfile(
       ports,
@@ -319,10 +320,12 @@ describe('PUT /me', () => {
     );
     expect(me.volunteer?.duty).toEqual({
       onDuty: true,
-      until: '2026-12-19T14:00:00.000Z',
+      until: volunteer.approvalExpiresAt, // on until switched off, at most until approval ends
       base: { lat: 23.814, lng: 86.442 },
     });
-    expect((await fresh(VOLUNTEER_ID)).dutyArea).toBe(AREA);
+    expect((await fresh(VOLUNTEER_ID)).dutyArea).toBe(
+      dutyCellKey(geohashEncode({ lat: 23.814, lng: 86.442 }, DUTY_CELL_PRECISION)),
+    );
   });
 
   it('VOL-2: going off duty deletes the base and the area (SAF-8)', async () => {
@@ -336,16 +339,15 @@ describe('PUT /me', () => {
     });
   });
 
-  it('a duty base outside every approved area is refused', async () => {
+  it('21 Dec: a volunteer can go on duty anywhere, not only inside a pilot area', async () => {
     const volunteer = await approvedVolunteer();
-    await expect(
-      updateMyProfile(
-        ports,
-        volunteer,
-        { duty: { onDuty: true, base: { lat: 23.79, lng: 86.43 } } },
-        NOW,
-      ),
-    ).rejects.toMatchObject({ code: 'OUTSIDE_APPROVED_AREA' });
+    const me = await updateMyProfile(
+      ports,
+      volunteer,
+      { duty: { onDuty: true, base: { lat: 28.61, lng: 77.2 } } },
+      NOW,
+    );
+    expect(me.volunteer?.duty.onDuty).toBe(true);
   });
 
   it('TRU-9: a volunteer whose approval expired cannot go on duty', async () => {
@@ -354,6 +356,38 @@ describe('PUT /me', () => {
     await expect(
       updateMyProfile(ports, volunteer, { duty: { onDuty: true, base: CENTRE } }, later),
     ).rejects.toMatchObject({ code: 'APPROVAL_EXPIRED' });
+  });
+});
+
+describe('delivery partners (21 Dec)', () => {
+  it('a manager makes an approved volunteer a delivery partner, and can remove it', async () => {
+    await approvedVolunteer();
+    const reason = 'Has a scooter';
+    await expect(
+      decideVolunteer(
+        ports,
+        await fresh(MANAGER_ID),
+        ADMIN_ID,
+        { action: 'MAKE_DELIVERY_PARTNER', reason },
+        NOW,
+      ),
+    ).rejects.toBeDefined(); // not a volunteer
+    await decideVolunteer(
+      ports,
+      await fresh(MANAGER_ID),
+      VOLUNTEER_ID,
+      { action: 'MAKE_DELIVERY_PARTNER', reason },
+      NOW,
+    );
+    expect((await fresh(VOLUNTEER_ID)).deliveryPartner).toBe(true);
+    await decideVolunteer(
+      ports,
+      await fresh(MANAGER_ID),
+      VOLUNTEER_ID,
+      { action: 'REMOVE_DELIVERY_PARTNER', reason },
+      NOW,
+    );
+    expect((await fresh(VOLUNTEER_ID)).deliveryPartner).toBe(false);
   });
 });
 
@@ -410,6 +444,11 @@ describe('admin: managers and areas', () => {
     expect(result.manager).toMatchObject({ userId: MEMBER_ID, areaIds: [AREA], group: 'NSS unit' });
     expect((await areas.get(AREA))?.managers).toEqual({ [MEMBER_ID]: 'NSS unit' });
     expect((await listManagers(ports)).items.map((m) => m.userId)).toEqual([MEMBER_ID]);
+    // The admin asking is listed first, for every area, marked as the admin (21 Dec).
+    const asAdmin = await listManagers(ports, await fresh(ADMIN_ID));
+    expect(asAdmin.items[0]).toMatchObject({ userId: ADMIN_ID, isAdmin: true });
+    expect(asAdmin.items[0]?.areaIds).toContain(AREA);
+    expect(asAdmin.items.map((m) => m.userId)).toEqual([ADMIN_ID, MEMBER_ID]);
   });
 
   it('warns when an area has fewer than two managers', async () => {

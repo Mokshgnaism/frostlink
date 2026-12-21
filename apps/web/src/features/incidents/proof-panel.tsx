@@ -85,10 +85,21 @@ export function ProofPanel({ incident }: { incident: IncidentDetail }) {
           <p className="mt-3 text-sm text-haze">{t('proof.privacy')}</p>
         </>
       ) : proof.state === 'PENDING' ? (
-        <p className="mt-1">{t('proof.waiting', { time: formatTime(proof.dueAt) })}</p>
+        <p className="mt-1">
+          {proof.hold
+            ? t('proof.waitingHeld')
+            : t('proof.waiting', { time: formatTime(proof.dueAt) })}
+        </p>
       ) : proof.state === 'VERIFIED' ? (
         <p className="mt-1">
-          {t(proof.auto ? 'proof.verifiedAuto' : 'proof.verified', { fee })}{' '}
+          {t(
+            !proof.auto
+              ? 'proof.verified'
+              : proof.decidedAt === proof.uploadedAt
+                ? 'proof.verifiedTrusted'
+                : 'proof.verifiedAuto',
+            { fee },
+          )}{' '}
           <Link
             to="/wallet"
             className="font-semibold underline decoration-mist decoration-2 underline-offset-4 hover:decoration-lamp"

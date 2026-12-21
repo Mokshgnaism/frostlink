@@ -1,8 +1,14 @@
-import { isDomainError, type DomainError } from '@frostlink/shared';
+import {
+  DUTY_CELL_PRECISION,
+  dutyCellKey,
+  geohashEncode,
+  isDomainError,
+  type DomainError,
+} from '@frostlink/shared';
 import { describe, expect, it } from 'vitest';
 import { submitReport } from './intake.ts';
 import { cancelIncident, confirmIncident, finishIncident } from './outcome.ts';
-import { acceptPlace, checkIn, releasePlace, startPlace } from './places.ts';
+import { acceptPlace, checkIn, declineOffer, releasePlace, startPlace } from './places.ts';
 import { newEvent } from './rules.ts';
 import {
   AREA_ID,
@@ -106,12 +112,29 @@ describe('reporting (REP-*, SAF-3)', () => {
     expect(incident.areaId).toBe(AREA_ID);
   });
 
-  it('a report outside every pilot area goes straight to the managers', async () => {
+  it('21 Dec: a report far from every pilot area still finds volunteers within 30 km', async () => {
     const world = createWorld();
-    const id = await report(world, {
-      location: { point: { lat: 28.61, lng: 77.2 }, source: 'GPS', landmark: 'Delhi' },
+    const delhi = { lat: 28.61, lng: 77.2 };
+    const near = addVolunteer(world, 1, 0, {
+      dutyBase: { lat: delhi.lat + 0.05, lng: delhi.lng }, // about 5.6 km north
+      dutyArea: dutyCellKey(
+        geohashEncode({ lat: delhi.lat + 0.05, lng: delhi.lng }, DUTY_CELL_PRECISION),
+      ),
     });
-    expect((await stored(world, id)).incident.state).toBe('ESCALATED');
+    addVolunteer(world, 2, 0, {
+      dutyBase: { lat: delhi.lat + 0.4, lng: delhi.lng }, // about 45 km: too far
+      dutyArea: dutyCellKey(
+        geohashEncode({ lat: delhi.lat + 0.4, lng: delhi.lng }, DUTY_CELL_PRECISION),
+      ),
+    });
+    const id = await report(world, {
+      location: { point: delhi, source: 'GPS', landmark: 'Delhi' },
+    });
+    const { incident } = await stored(world, id);
+    expect(incident.state).toBe('OPEN');
+    expect(offeredTo(await stored(world, id))).toEqual([near]);
+    await world.advance(30 * MIN); // every wave, up to 30 km: the far one is never asked
+    expect(offeredTo(await stored(world, id))).toEqual([near]);
   });
 });
 
@@ -143,9 +166,10 @@ describe('offers (MAT-1, MAT-2, waves)', () => {
 
   it('test 10: nobody accepts, the search widens twice, then the incident is escalated', async () => {
     const world = createWorld();
-    const near = addVolunteer(world, 1, 1);
-    const middle = addVolunteer(world, 2, 4);
-    const far = addVolunteer(world, 3, 8);
+    // 21 Dec waves: 10 km, then 20 km, then 30 km.
+    const near = addVolunteer(world, 1, 5);
+    const middle = addVolunteer(world, 2, 15);
+    const far = addVolunteer(world, 3, 25);
     const id = await report(world);
     expect(offeredTo(await stored(world, id))).toEqual([near]);
     await world.advance(10 * MIN);
@@ -307,10 +331,31 @@ describe('the whole loop', () => {
     expect((await stored(world, id)).incident.state).toBe('RESOLVED');
   });
 
+  it('21 Dec: declining asks the next nearest volunteer at once; the decliner is never asked again', async () => {
+    const world = createWorld();
+    const volunteers = [1, 2, 3, 4, 5, 6].map((n) => addVolunteer(world, n, n)); // 1…6 km
+    const id = await report(world);
+    expect(offeredTo(await stored(world, id))).toEqual(volunteers.slice(0, 5)); // 5 per wave
+    const first = volunteers[0] ?? '';
+    await declineOffer(world.ports, world.user(first), id, world.now);
+    const after = await stored(world, id);
+    expect(offeredTo(after)).toContain(volunteers[5]); // the sixth, asked immediately
+    expect(after.offers.find((offer) => offer.userId === first)?.outcome).toBe('DECLINED');
+    expect(after.incident.excluded).toContain(first);
+    expect(after.incident.declinedCount).toBe(1);
+    await expect(
+      acceptPlace(world.ports, world.user(first), id, {}, world.now),
+    ).rejects.toMatchObject({ code: 'NOT_OFFERED' });
+    await declineOffer(world.ports, world.user(first), id, world.now); // twice: no change
+    expect((await stored(world, id)).incident.declinedCount).toBe(1);
+    const types = (await world.incidents.timeline(id)).map((event) => event.type);
+    expect(types).toContain('OFFER_DECLINED');
+  });
+
   it('test 3 / DEL-2: A accepts and never starts; B gets it automatically and delivers', async () => {
     const world = createWorld();
     const a = addVolunteer(world, 1, 0.5);
-    const b = addVolunteer(world, 2, 3); // outside the first wave
+    const b = addVolunteer(world, 2, 15); // outside the first wave (10 km)
     const id = await report(world);
     expect(offeredTo(await stored(world, id))).toEqual([a]);
     await acceptPlace(world.ports, world.user(a), id, {}, world.now);
@@ -322,7 +367,7 @@ describe('the whole loop', () => {
     expect(afterTimeout.incident.state).toBe('OPEN');
     expect(world.user(a).activeIncidentId).toBeNull();
 
-    // The new search has started; B is 3 km away, so the second wave (+10 min) reaches B.
+    // The new search has started; B is 15 km away, so the second wave (+10 min) reaches B.
     await world.advance(10 * MIN);
     expect(offeredTo(await stored(world, id))).toEqual([a, b]);
     await acceptPlace(world.ports, world.user(b), id, {}, world.now);
@@ -464,6 +509,17 @@ describe('what people see (STA-1, STA-2)', () => {
     expect(offers.items[0]?.roughDistanceM).toBe(1000);
     const detail = await getIncidentDetail(world.ports, world.user(a), id, world.now);
     expect(detail.actions).toContain('ACCEPT');
+  });
+
+  it('Orders (21 Dec): an offer is PENDING until picked up, then ACCEPTED', async () => {
+    const world = createWorld();
+    const a = addVolunteer(world, 1, 0.5);
+    const id = await report(world);
+    const list = () =>
+      listIncidents(world.ports, world.user(a), { view: 'OFFERS', limit: 20 }, world.now);
+    expect((await list()).items[0]?.offerOutcome).toBe('PENDING');
+    await acceptPlace(world.ports, world.user(a), id, {}, world.now);
+    expect((await list()).items[0]?.offerOutcome).toBe('ACCEPTED');
   });
 
   it('someone with no link to the incident gets NOT_FOUND', async () => {

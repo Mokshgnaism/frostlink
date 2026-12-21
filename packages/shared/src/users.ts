@@ -42,7 +42,19 @@ export type IdType = (typeof ID_TYPES)[number];
 export const MEETING_MODES = ['IN_PERSON', 'VIDEO_CALL'] as const;
 export type MeetingMode = (typeof MEETING_MODES)[number];
 
-export const VOLUNTEER_DECISION_ACTIONS = ['APPROVE', 'MAKE_TRUSTED', 'REJECT', 'SUSPEND'] as const;
+// MAKE_/REMOVE_DELIVERY_PARTNER (21 Dec): only delivery partners get Orders and new-order alerts.
+export const VOLUNTEER_DECISION_ACTIONS = [
+  'APPROVE',
+  'MAKE_TRUSTED',
+  'REJECT',
+  'SUSPEND',
+  'MAKE_DELIVERY_PARTNER',
+  'REMOVE_DELIVERY_PARTNER',
+] as const;
+
+/** Profile gender (21 Dec): private, only ever shown to the person themselves. */
+export const GENDERS = ['FEMALE', 'MALE', 'OTHER', 'PREFER_NOT_TO_SAY'] as const;
+export type Gender = (typeof GENDERS)[number];
 export type VolunteerDecisionAction = (typeof VOLUNTEER_DECISION_ACTIONS)[number];
 
 // ------------------------------------------------------------------ limits
@@ -50,6 +62,13 @@ export type VolunteerDecisionAction = (typeof VOLUNTEER_DECISION_ACTIONS)[number
 export const TRAVEL_KM_MIN = 1;
 export const TRAVEL_KM_MAX = 10;
 export const DUTY_HOURS = 4;
+/**
+ * Duty cells (21 Dec): on-duty volunteers are indexed by the geohash cell of their duty base
+ * (precision 4, about 39 × 20 km), not by pilot area, so matching works anywhere. A search
+ * reads only the cells within MATCH_RADIUS_KM of the report.
+ */
+export const DUTY_CELL_PRECISION = 4;
+export const dutyCellKey = (geohash: string) => `CELL#${geohash}`;
 export const APPROVAL_DAYS = 90;
 /** Duty base is rounded to 0.001° (~100 m) before it is stored (SAF-8, design §5.4). */
 export const DUTY_BASE_ROUNDING_DEGREES = 0.001;
@@ -140,6 +159,7 @@ export const UpdateMeRequestSchema = z
       .regex(/^[A-Z]{2}$/)
       .nullable()
       .optional(),
+    gender: z.enum(GENDERS).nullable().optional(),
     duty: z
       .discriminatedUnion('onDuty', [
         z.object({ onDuty: z.literal(true), base: LatLngSchema }).strict(),
@@ -187,6 +207,8 @@ export const VolunteerDecisionRequestSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('MAKE_TRUSTED'), reason: ReasonSchema }).strict(),
   z.object({ action: z.literal('REJECT'), reason: ReasonSchema }).strict(),
   z.object({ action: z.literal('SUSPEND'), reason: ReasonSchema }).strict(),
+  z.object({ action: z.literal('MAKE_DELIVERY_PARTNER'), reason: ReasonSchema }).strict(),
+  z.object({ action: z.literal('REMOVE_DELIVERY_PARTNER'), reason: ReasonSchema }).strict(),
 ]);
 export type VolunteerDecisionRequest = z.infer<typeof VolunteerDecisionRequestSchema>;
 
@@ -240,6 +262,8 @@ export interface VolunteerSelf {
   duty: { onDuty: boolean; until: IsoDateTime | null; base: LatLng | null };
   activeIncidentId: Ulid | null;
   confirmedJobs: number;
+  /** A manager made them a delivery partner (21 Dec): they get Orders and new-order alerts. */
+  deliveryPartner: boolean;
 }
 
 /** GET /me */
@@ -253,6 +277,8 @@ export interface Me {
   permanentAddress: string | null;
   currentAddress: string | null;
   country: string | null;
+  /** Private (21 Dec). */
+  gender: Gender | null;
   /** Verified with a government ID through DigiLocker (21 Dec). */
   verified: boolean;
   identity: IdentityView;
@@ -280,6 +306,7 @@ export interface VolunteerSummary {
   submittedAt: IsoDateTime;
   approvalExpiresAt: IsoDateTime | null;
   confirmedJobs: number;
+  deliveryPartner: boolean;
 }
 
 export interface ApprovalRecord {
@@ -315,6 +342,8 @@ export interface ManagerSummary {
   areaIds: AreaId[];
   appointedBy: PersonRef;
   appointedAt: IsoDateTime;
+  /** The admin, listed with the managers (21 Dec): manages every area, can't be removed here. */
+  isAdmin: boolean;
 }
 
 export interface Area {

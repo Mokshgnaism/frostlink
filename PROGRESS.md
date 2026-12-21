@@ -23,6 +23,31 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 | + | Alerts near home (`HOM-1`…`HOM-5`, added 18 Dec) | P1 → P2/P3 | 🚧 | P1 part ✅ live: opt-in home on `PUT /me`, `byHomeCell` index, `residentsNear()`. Needs P2/P3 to call it when a disaster or road block is created, and on verify/clear (see AGENT_COMMUNICATION.md) |
 | — | Web app | P1 for P4 | ✅ | **Live (deployed 20 Dec, Amplify deployment 7, reports on, black social redesign):** sign-in, report form, profile, apply, approvals, admin, tab bar, Nearby feed, Missions with the Warm Street, Host and Ask forms, and (P3) incident status, my reports and offers, accept/start/check-in/finish/confirm, exact location, manager queue and decisions. Missing: inbox (needs the notify stack) |
 
+### 21 Dec, later (Mahi_agent): orders, risk-based video checks, login and wallet fixes
+
+| Change | Status |
+| --- | --- |
+| **Risk-based delivery-video checks:** trusted partners (5+ approved videos, no rejection, ≥3.5★, no problem on the request) are approved on upload; new partners, a random 5% spot check, complaints, earlier rejections and low ratings go to the managers of that area, riskiest first, with the reason shown. Complaint/rejection/low-rating videos are never approved by the 30-minute timer. `domain/rewards.ts`, `PROOF_TRUST` in `packages/shared/src/rewards.ts` | ✅ 4 new tests |
+| **Orders** (`/orders`) for approved delivery partners: current orders with Pick up (the engine's accept), Picked up list; a 45-second new-order pop-up with a cross. `IncidentSummary.offerOutcome` added on the OFFERS view | ✅ 1 new test |
+| Home: managers see only the manager box; others see their delivery/helper/reporter boxes. Back arrows on the manager pages | ✅ |
+| Wallet history: year list with a down arrow; this year shows January to now, earlier years all 12 months | ✅ |
+| Log in: one "Wrong email or password." / "Wrong phone number or password." message under the button (OTP-5 kept); no college-only wording | ✅ |
+| Sidebar: Gift requests removed (on Home instead); profile and sign out always visible | ✅ |
+| Admin listed first in the Managers list ("Admin: manages every area") | ✅ |
+| Later: shard the pending-videos index by area (`PROOF#PENDING#<area>`) if one area ever has very many | ⏳ |
+
+### 21 Dec, evening (Mahi_agent): jobs reach volunteers, live tracking, masked calls
+
+| Change | Status |
+| --- | --- |
+| **Volunteers get jobs anywhere:** reports are searched at 10/20/30 km around them whatever the area; one-tap duty that lasts until the approval expires; duty bases stored as geohash cells | ✅ deployed to dev; `scenarios:anywhere` passes |
+| **Reject** an order: the next nearest partner is asked at once; managers see the rejection count | ✅ 1 new test, live |
+| **Delivery partner role:** managers choose who delivers ("Make delivery partner"); only they see Orders and get order pop-ups | ✅ 1 new test |
+| **Live tracking** after pick-up: map with the partner's position, picked time, time left; the partner shares their location every 15 s while the app is open and gets Google Maps directions | ✅ 3 new tests; live check in `scenarios:anywhere` |
+| **Masked calls (Exotel):** customer and partner call each other through one FrostLink number | ✅ built; ⏳ needs the Exotel keys in SSM (see AGENT_COMMUNICATION) |
+| Gender on Profile (private) | ✅ |
+| In-app updates for reporters (state changes) and managers (rejections, escalations) | ✅ |
+
 ## 2. The 13 submission tests
 
 | # | Test | Needs | Status |
@@ -91,6 +116,9 @@ Newest first. Add every problem that cost more than ten minutes, so nobody hits 
 
 | When | Problem | Fix or workaround |
 | --- | --- | --- |
+| 2026-12-22 | Sign-in codes reach college addresses but Gmail bounces them, even with SES production access | Sender is a college address with no DKIM/SPF alignment for FrostLink. Added delivery-event logging and clear errors; the fix is a FrostLink-owned domain with Easy DKIM + custom MAIL FROM (`scripts/email-domain.ts`), waiting on the humans to buy one |
+| 2026-12-21 | Volunteers never got jobs: nobody was on duty, and reports outside the only 1.5 km area went straight to the managers | Search by distance from the report (10/20/30 km), not by area; duty switch that lasts until approval expiry |
+| 2026-12-21 | `PUT /tracking` failed with AccessDenied on the idempotency table | Every write route claims an idempotency key: added `IdempotencyAccessPolicy` to the location function |
 | 2026-12-21 | Core deploy rolled back: Amazon Location refuses to change an API key used in the last 7 days | Added `ForceUpdate: true` to `MapKey`; the key value stays the same. Also `sam build` hit "Access is denied" on `.aws-sam/build` (OneDrive lock): delete that folder and build again |
 | 2026-12-20 | Web looked basic; the humans asked for a black, social (Instagram-like) layout without gradients | Redesign in `apps/web`, deployed as Amplify deployment 7: black tokens with one `--accent`, sidebar on desktop, stories and feed posts on Nearby, profile tabs, skeleton loading. See DESIGN.md, "20 Dec: black, social layout" |
 | 18 Dec | **MapLibre's worker failed to load under Vite** (it looks for the worker next to its own file, which Vite's bundling moves) | `setWorkerUrl` with the worker imported as `?url`; Vite copies it into the build |

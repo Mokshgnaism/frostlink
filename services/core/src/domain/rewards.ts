@@ -20,7 +20,10 @@ import {
   COINS,
   DomainError,
   GIFTS,
+  PROOF_HOLD_REASONS,
   PROOF_REVIEW_MINUTES,
+  PROOF_REVIEW_REASONS,
+  PROOF_TRUST,
   deliveryFee,
   foodMinimum,
   moneyForPhone,
@@ -38,6 +41,7 @@ import {
   type PayoutList,
   type ProofLink,
   type ProofLinkRequest,
+  type ProofReviewReason,
   type ProofView,
   type RedeemRequest,
   type Redemption,
@@ -287,6 +291,47 @@ export async function verifyPayment(
 
 // ---------------------------------------------------------------- delivery videos
 
+/** Why a video needs a person (risk-based checking, 21 Dec); empty means approve at once. */
+export function proofReviewReasons(input: {
+  verified: number;
+  rejectedBefore: boolean;
+  ratingSum: number;
+  ratingCount: number;
+  problem: boolean;
+  spotCheck: boolean;
+}): ProofReviewReason[] {
+  const reasons: ProofReviewReason[] = [];
+  if (input.problem) reasons.push('PROBLEM');
+  if (input.rejectedBefore) reasons.push('REJECTED_BEFORE');
+  if (
+    input.ratingCount >= PROOF_TRUST.minRatings &&
+    input.ratingSum / input.ratingCount < PROOF_TRUST.minRating
+  ) {
+    reasons.push('LOW_RATING');
+  }
+  if (input.verified < PROOF_TRUST.verifiedNeeded) reasons.push('NEW_PARTNER');
+  if (reasons.length === 0 && input.spotCheck) reasons.push('SPOT_CHECK');
+  return reasons;
+}
+
+/** The same delivery always gets the same answer, so a retried upload can't dodge a check. */
+export function isSpotCheck(incidentId: string, userId: string): boolean {
+  let hash = 0;
+  for (const char of `${incidentId}#${userId}`) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash % 100 < PROOF_TRUST.spotCheckPercent;
+}
+
+const isHeld = (reasons: readonly ProofReviewReason[]) =>
+  reasons.some((reason) => PROOF_HOLD_REASONS.includes(reason));
+
+/** Older videos (before risk checks) have no reasons: they sort with new partners. */
+function riskRank(proof: ProofRecord): number {
+  const ranks = (proof.reasons ?? ['NEW_PARTNER']).map((reason) =>
+    PROOF_REVIEW_REASONS.indexOf(reason),
+  );
+  return Math.min(...ranks, PROOF_REVIEW_REASONS.length);
+}
+
 async function finishedPlace(ports: RewardsPorts, user: UserRecord, incidentId: string) {
   const aggregate = await ports.incidents.get(incidentId);
   const place = aggregate?.places.find((candidate) => candidate.userId === user.userId);
@@ -318,6 +363,7 @@ function toProofView(proof: ProofRecord): ProofView {
     dueAt: proof.dueAt,
     decidedAt: proof.decidedAt,
     auto: proof.auto,
+    hold: isHeld(proof.reasons ?? []),
   };
 }
 
@@ -335,6 +381,17 @@ export async function submitProof(
     throw new DomainError('VALIDATION_FAILED', 'Upload the video first', { field: 'body.key' });
   }
   const money = moneyForPhone(phone);
+  const history = (await ports.rewards.proofsBy(user.userId)).filter(
+    (proof) => proof.incidentId !== incidentId,
+  );
+  const reasons = proofReviewReasons({
+    verified: history.filter((proof) => proof.state === 'VERIFIED').length,
+    rejectedBefore: history.some((proof) => proof.state === 'REJECTED'),
+    ratingSum: user.ratingSum,
+    ratingCount: user.ratingCount,
+    problem: aggregate.incident.state === 'ESCALATED',
+    spotCheck: isSpotCheck(incidentId, user.userId),
+  });
   const dueAt = new Date(now.getTime() + scaledMs(PROOF_REVIEW_MINUTES, ports.timeScale));
   const record: ProofRecord = {
     incidentId,
@@ -350,8 +407,14 @@ export async function submitProof(
     auto: false,
     fee: deliveryFee(money),
     currency: money.currency,
+    reasons,
+    areaId: aggregate.incident.areaId,
   };
   await ports.rewards.createProof(record);
+  // A trusted partner's video passes at once: no manager, and the video is deleted now.
+  if (reasons.length === 0) {
+    return toProofView(await decide(ports, incidentId, user.userId, true, null, now));
+  }
   await ports.timers.schedule(
     { kind: 'PROOF_AUTO_APPROVE', incidentId, userId: user.userId },
     dueAt,
@@ -369,11 +432,23 @@ export async function myProof(
   return proof ? toProofView(proof) : null;
 }
 
-/** GET /manager/proofs: videos waiting, each with a 5-minute view link. */
-export async function managerProofs(ports: RewardsPorts): Promise<ManagerProofList> {
-  const pending = await ports.rewards.pendingProofs();
+/** GET /manager/proofs: the videos that need a person, in the manager's own areas (the admin
+ * sees every area), riskiest first, each with a 5-minute view link. */
+export async function managerProofs(
+  ports: RewardsPorts,
+  manager?: UserRecord,
+): Promise<ManagerProofList> {
+  const mine = (proof: ProofRecord) =>
+    !manager ||
+    manager.role === 'ADMIN' ||
+    proof.areaId === undefined ||
+    manager.managerOf.includes(proof.areaId);
+  const pending = (await ports.rewards.pendingProofs()).filter(mine);
   const items = [];
-  for (const proof of pending.sort((a, b) => a.dueAt.localeCompare(b.dueAt))) {
+  for (const proof of pending.sort(
+    (a, b) => riskRank(a) - riskRank(b) || a.dueAt.localeCompare(b.dueAt),
+  )) {
+    const reasons = proof.reasons ?? [];
     items.push({
       incidentId: proof.incidentId,
       category: proof.category,
@@ -381,6 +456,8 @@ export async function managerProofs(ports: RewardsPorts): Promise<ManagerProofLi
       uploadedAt: proof.uploadedAt,
       dueAt: proof.dueAt,
       videoUrl: proof.key ? await ports.videos.viewUrl(proof.key) : null,
+      reasons,
+      hold: isHeld(reasons),
     });
   }
   return { items };
@@ -447,6 +524,8 @@ export async function autoApproveProof(
   if (!task.userId) return;
   const proof = await ports.rewards.getProof(task.incidentId, task.userId);
   if (proof?.state !== 'PENDING' || Date.parse(proof.dueAt) > now.getTime()) return;
+  // A complaint, an earlier rejection or low ratings: a person must decide, not the clock.
+  if (isHeld(proof.reasons ?? [])) return;
   try {
     await decide(ports, task.incidentId, task.userId, true, null, now);
   } catch (error) {

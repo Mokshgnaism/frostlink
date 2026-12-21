@@ -488,6 +488,12 @@ Built by P3 for P2 on `feature/incident-engine`; full reasons in [docs/plans/inc
 - **§6.7, release on META (D12).** A sensitive incident's manager release is `locationRelease { by, at }` on META. Check 4 reads it with the other checks; the access log is written before the point is returned.
 - **§6.2, no duplicate check yet (D8).** `POST /reports` creates the incident directly (cut line). A report outside every area is created `ESCALATED` for the managers.
 
+**21 Dec, at the humans' request (Mahi_agent):**
+
+- **§6.3, matching by distance, not by area.** Every report starts `OPEN` and is searched in waves at 10, 20 and 30 km around it, whatever the area (this replaces "outside every area → `ESCALATED`"). On-duty volunteers are indexed by a geohash-4 cell of their duty base (`dutyArea = CELL#<geohash>` on `byAreaDuty`); a wave reads the cells covering its circle. Only volunteers a manager made delivery partners (`UserRecord.deliveryPartner`) are offered HELP deliveries. A volunteer may reject an offer (`POST /incidents/{id}/decline`); the next nearest is asked in the same transaction.
+- **§6.7, live tracking.** After pick-up, the holder's app sends its position every ~15 s (`PUT /incidents/{id}/tracking`, stored as `LIVE#<userId>` under the incident, rounded to ~11 m, latest only). The reporter, the area manager and the holder read it with an ETA (`GET …/tracking`). Both routes live in the location function; the destination is returned only to the reporter (their own spot).
+- **New external service: Exotel masked calls.** `IncidentContactFunction` serves `GET /incidents/{id}/contact` and `POST /incidents/{id}/call`. A call goes through Exotel `Calls/connect` with FrostLink's ExoPhone as the caller ID, so the customer and the partner never see each other's real number. The numbers are read from Cognito (`AdminGetUser`) only to place the call. Exotel settings are SSM parameters `/frostlink/<stage>/exotel-*`, added by a human; without them calling reports `CALLING_NOT_SET_UP`.
+
 ---
 
 ## 7. API

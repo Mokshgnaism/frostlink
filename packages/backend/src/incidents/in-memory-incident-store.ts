@@ -10,14 +10,19 @@ import type {
   IncidentEventRecord,
   IncidentListOptions,
   IncidentStore,
+  LivePositionRecord,
+  LivePositionStore,
   NewIncident,
   SecureLocationReader,
   SecureLocationRecord,
   UserLinkChange,
 } from './incident-store.ts';
 
-export class InMemoryIncidentStore implements IncidentStore, SecureLocationReader, AccessLogWriter {
+export class InMemoryIncidentStore
+  implements IncidentStore, SecureLocationReader, AccessLogWriter, LivePositionStore
+{
   readonly incidents = new Map<Ulid, IncidentAggregate>();
+  readonly livePositions = new Map<string, LivePositionRecord>();
   readonly events: IncidentEventRecord[] = [];
   readonly locations = new Map<Ulid, SecureLocationRecord>();
   readonly accessLog: Parameters<AccessLogWriter['logAccess']>[0][] = [];
@@ -115,6 +120,17 @@ export class InMemoryIncidentStore implements IncidentStore, SecureLocationReade
   logAccess(entry: Parameters<AccessLogWriter['logAccess']>[0]): Promise<void> {
     this.accessLog.push(structuredClone(entry));
     return Promise.resolve();
+  }
+
+  putLivePosition(record: LivePositionRecord): Promise<void> {
+    this.livePositions.set(`${record.incidentId}#${record.userId}`, structuredClone(record));
+    return Promise.resolve();
+  }
+
+  getLivePosition(incidentId: Ulid, userId: string): Promise<LivePositionRecord | null> {
+    return Promise.resolve(
+      structuredClone(this.livePositions.get(`${incidentId}#${userId}`) ?? null),
+    );
   }
 
   /** Works out the users' next records, or the error a failed condition would give. */

@@ -68,7 +68,9 @@ export function offerDistance(
 ): { distanceM: number | null } | null {
   const { incident } = aggregate;
   if (user.suspended || !hasLiveApproval(user, now)) return null;
-  if (!user.approvalAreaIds.includes(incident.areaId)) return null;
+  // 21 Dec: no pilot-area check. Any approved volunteer within the wave's radius qualifies,
+  // but deliveries (HELP) only go to volunteers a manager made delivery partners.
+  if (incident.type === 'HELP' && !user.deliveryPartner) return null;
   if (!user.approvalJobTypes.includes(incident.jobType)) return null;
   // An empty "offers now" list means everything the volunteer is approved for (plan D6).
   if (user.offersNow.length > 0 && !user.offersNow.includes(incident.jobType)) return null;
@@ -79,8 +81,8 @@ export function offerDistance(
   if (aggregate.offers.some((offer) => offer.userId === user.userId)) return null;
   if (!incident.roundedLocation || !user.dutyBase) return { distanceM: null };
   const distanceM = Math.round(haversineMetres(user.dutyBase, incident.roundedLocation));
-  const limitM = Math.min(waveKm, user.travelKm) * 1000;
-  return distanceM <= limitM ? { distanceM } : null;
+  // Up to MATCH_RADIUS_KM from the report, whatever the volunteer's old travel setting.
+  return distanceM <= waveKm * 1000 ? { distanceM } : null;
 }
 
 export function newEvent(

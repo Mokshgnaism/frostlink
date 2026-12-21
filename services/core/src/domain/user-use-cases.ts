@@ -163,15 +163,26 @@ export async function decideVolunteer(
   return withPhoto(ports, saved, toVolunteerDetail(saved, await ports.users.history(userId), now));
 }
 
-export async function listManagers(ports: UserPorts): Promise<ManagerList> {
+/**
+ * GET /admin/managers. The admin asking is listed first (21 Dec, at the humans' request): they
+ * manage every area, and are marked so they can't be removed from this list.
+ */
+export async function listManagers(ports: UserPorts, caller?: UserRecord): Promise<ManagerList> {
   const areas = await ports.areas.list();
   const ids = areas.flatMap((area) => Object.keys(area.managers));
   const managers = await ports.users.getMany(ids);
+  const admin =
+    caller?.role === 'ADMIN'
+      ? [{ ...toManagerSummary(caller), areaIds: areas.map((area) => area.areaId) }]
+      : [];
   return {
-    items: managers
-      .filter((user) => user.role === 'MANAGER')
-      .map(toManagerSummary)
-      .sort((a, b) => a.email.localeCompare(b.email)),
+    items: [
+      ...admin,
+      ...managers
+        .filter((user) => user.role === 'MANAGER')
+        .map(toManagerSummary)
+        .sort((a, b) => a.email.localeCompare(b.email)),
+    ],
   };
 }
 

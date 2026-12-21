@@ -27,8 +27,12 @@ import { Portrait, levelOf } from './volunteers-page.tsx';
 function allowedActions(volunteer: VolunteerDetail): VolunteerDecisionAction[] {
   if (volunteer.suspended) return ['APPROVE'];
   if (volunteer.status === 'APPLICANT') return ['APPROVE', 'REJECT'];
-  if (volunteer.status === 'APPROVED') return ['MAKE_TRUSTED', 'SUSPEND'];
-  return ['SUSPEND'];
+  // 21 Dec: a manager chooses who delivers (only delivery partners get Orders).
+  const delivery: VolunteerDecisionAction = volunteer.deliveryPartner
+    ? 'REMOVE_DELIVERY_PARTNER'
+    : 'MAKE_DELIVERY_PARTNER';
+  if (volunteer.status === 'APPROVED') return [delivery, 'MAKE_TRUSTED', 'SUSPEND'];
+  return [delivery, 'SUSPEND'];
 }
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
@@ -247,6 +251,9 @@ export function VolunteerDetailPage() {
           <dl className="mt-6 divide-y divide-mist/70 overflow-hidden rounded-group bg-fog">
             <Fact label={t('manage.organisation')}>{volunteer.data.organisation}</Fact>
             <Fact label={t('manage.area')}>{areaName(volunteer.data.areaId)}</Fact>
+            <Fact label={t('manage.deliveryPartner')}>
+              {volunteer.data.deliveryPartner ? t('manage.deliveryYes') : t('manage.deliveryNo')}
+            </Fact>
             <Fact label={t('manage.offers')}>
               {volunteer.data.helpOffered.map((job) => t(`jobType.${job}`)).join(', ')}
             </Fact>

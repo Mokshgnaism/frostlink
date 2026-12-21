@@ -44,6 +44,8 @@ export interface IncidentRecord {
   searchStartedAt: IsoDateTime;
   /** Volunteers who timed out here are never offered it again (requirements, waves). */
   excluded: UserId[];
+  /** Volunteers who declined it (21 Dec); they are also in `excluded`. */
+  declinedCount?: number;
   unconfirmed: boolean;
   report: {
     quantity: number | null;
@@ -194,6 +196,21 @@ export interface IncidentStore {
   apply(change: IncidentChange): Promise<void>;
   list(options: IncidentListOptions): Promise<Page<IncidentAggregate>>;
   timeline(incidentId: Ulid): Promise<IncidentEventRecord[]>;
+}
+
+/** A delivery partner's latest live position on an incident (21 Dec), one item per partner. */
+export interface LivePositionRecord {
+  incidentId: Ulid;
+  userId: UserId;
+  point: LatLng;
+  accuracyM: number | null;
+  at: IsoDateTime;
+}
+
+/** Live positions (21 Dec): written and read only by the location function. */
+export interface LivePositionStore {
+  putLivePosition(record: LivePositionRecord): Promise<void>;
+  getLivePosition(incidentId: Ulid, userId: UserId): Promise<LivePositionRecord | null>;
 }
 
 /** Read-only access to exact locations: wired ONLY into the location function (rule 2). */

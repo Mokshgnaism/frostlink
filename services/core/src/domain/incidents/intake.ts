@@ -53,8 +53,9 @@ export async function submitReport(
     category: request.category,
     jobType: jobTypeFor(request.type, request.category),
     sensitive,
-    // Outside every pilot area: saved, and straight to the managers (design §5.5).
-    state: chosen.isOutside ? 'ESCALATED' : 'OPEN',
+    // 21 Dec, at the humans' request: FrostLink works anywhere. A report outside every pilot
+    // area is still searched (volunteers within 30 km); it keeps the nearest area for managers.
+    state: 'OPEN',
     version: 1,
     placesTotal: defaultPlaces(request.type, request.category, sensitive),
     placesTaken: 0,

@@ -8,6 +8,7 @@ import { Avatar } from '../../components/ui/avatar.tsx';
 import { PlusIcon } from '../../components/ui/icons.tsx';
 import { ListSkeleton } from '../../components/ui/skeleton.tsx';
 import { useIncidents } from '../../lib/incident-queries.ts';
+import { useMe } from '../../lib/queries.ts';
 import { formatDate } from '../../lib/time.ts';
 import { LevelBadge, volunteerLevel } from '../volunteer/volunteer-status.tsx';
 
@@ -53,6 +54,8 @@ export function ProfileHeader({ me }: { me: Me }) {
 /** My reports as a grid of tiles, newest first, like a profile's posts. */
 export function ProfileActivity() {
   const { t } = useTranslation();
+  const me = useMe();
+  const isManager = me.data?.role === 'MANAGER' || me.data?.role === 'ADMIN';
   const mine = useIncidents('MINE');
   if (mine.isPending) return <ListSkeleton rows={3} />;
   const items = mine.data?.items ?? [];
@@ -61,13 +64,15 @@ export function ProfileActivity() {
       <div className="py-10 text-center">
         <p className="sign text-xl">{t('profile.noReportsTitle')}</p>
         <p className="mt-1 text-haze">{t('profile.noReportsBody')}</p>
-        <Link
-          to="/report"
-          className="lit mt-5 inline-flex min-h-12 items-center gap-2 rounded-field px-5 font-semibold"
-        >
-          <PlusIcon size={20} />
-          {t('incidents.report')}
-        </Link>
+        {isManager ? null : (
+          <Link
+            to="/report"
+            className="lit mt-5 inline-flex min-h-12 items-center gap-2 rounded-field px-5 font-semibold"
+          >
+            <PlusIcon size={20} />
+            {t('incidents.report')}
+          </Link>
+        )}
       </div>
     );
   }

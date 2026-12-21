@@ -179,6 +179,8 @@ function profileFor(
         approvedAt: now.toISOString(),
         approvalExpiresAt: new Date(now.getTime() + APPROVAL_DAYS * 86_400_000).toISOString(),
         offersNow: account.jobTypes,
+        // 21 Dec: test volunteers are delivery partners, so the scenarios get deliveries.
+        deliveryPartner: true,
       };
     }
   }

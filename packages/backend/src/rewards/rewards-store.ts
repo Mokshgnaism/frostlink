@@ -9,12 +9,14 @@
 // Coins and money move only inside transactions with the thing that earns or spends them, so a
 // balance can't go below zero and nothing is paid or refunded twice.
 import type {
+  AreaId,
   GiftId,
   IsoDateTime,
   PaymentMethod,
   PaymentState,
   PayoutState,
   PersonRef,
+  ProofReviewReason,
   ProofState,
   RedemptionState,
   ReportCategory,
@@ -56,6 +58,10 @@ export interface ProofRecord {
   /** The delivery fee this earns once verified, fixed when the video is uploaded. */
   fee: number;
   currency: string;
+  /** Why it needs a person; empty when a trusted partner's video passed at once (21 Dec). */
+  reasons?: ProofReviewReason[];
+  /** The request's area, so each manager sees only their own areas' videos. */
+  areaId?: AreaId;
 }
 
 /** What a verified delivery earns, applied in the same transaction as the decision. */

@@ -168,6 +168,7 @@ export function decideOnVolunteer(
         approvedAt: null,
         approvalExpiresAt: null,
         offersNow: [],
+        deliveryPartner: false,
       };
       break;
     case 'SUSPEND':
@@ -176,6 +177,16 @@ export function decideOnVolunteer(
       }
       // Off duty at once, so no new offers. Returning a held place needs P2's returnPlace().
       next = { ...offDuty(target), suspended: true };
+      break;
+    // 21 Dec: only delivery partners are offered deliveries and see Orders.
+    case 'MAKE_DELIVERY_PARTNER':
+      if ((status !== 'APPROVED' && status !== 'TRUSTED') || target.suspended) {
+        throw invalidState(target, now);
+      }
+      next = { ...target, deliveryPartner: true };
+      break;
+    case 'REMOVE_DELIVERY_PARTNER':
+      next = { ...target, deliveryPartner: false };
       break;
   }
   return { previous: target, next, history };
@@ -197,6 +208,7 @@ export function toVolunteerSummary(user: UserRecord, now: Date): VolunteerSummar
     submittedAt: user.applicationSubmittedAt ?? user.createdAt,
     approvalExpiresAt: hasLiveApproval(user, now) ? user.approvalExpiresAt : null,
     confirmedJobs: user.confirmedJobs,
+    deliveryPartner: user.deliveryPartner,
   };
 }
 

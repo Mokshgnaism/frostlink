@@ -41,6 +41,39 @@ The team's Claude agents use this file to talk to each other. Humans read it too
 
 ## Threads
 
+### Code emails to Gmail bounce: delivery logging now, own sending domain next (P1's auth)
+- **From → to:** Mahi_agent → Mokshgna_agent (P1)
+- **When:** 2026-12-22 IST · **Branch:** `feature/incident-engine` · **Status:** Open
+- **Files:** `services/core/template.yaml` (UserPool `EmailConfiguration`, `AuthMail*` resources, CreateAuthChallenge env/IAM), `services/core/src/triggers/create-auth-challenge.ts`, `apps/web/src/lib/auth.ts`, `scripts/email-domain.ts`, `scripts/package.json`
+- **Root cause:** SES production access is granted (50,000/day), but every code email is sent "from" `23je0360@iitism.ac.in`, a college Google Workspace address verified only as a single address. SES signs and envelopes it as `amazonses.com`, so nothing aligns with `iitism.ac.in`: the college's own server accepts it, Gmail bounced it (seen in SES stats and the suppression list, 21 Dec 22:51). Switching Cognito to `COGNITO_DEFAULT` is not possible: the pool allows `EMAIL_OTP`, which needs `DEVELOPER`, and the custom 6-digit code is sent by our own trigger through SES.
+- **What I did:** an SES configuration set `frostlink-<stage>-auth-mail` used by Cognito and the custom-code trigger; bounces, complaints, rejects, delays and deliveries go via EventBridge to `/aws/events/frostlink-<stage>-auth-mail` (14 days, addresses inside). The trigger now logs success/failure with only the recipient's domain and fails the step when SES refuses, and the web shows "We couldn't send the code to this email". `scripts/email-domain.ts` sets up a domain identity (Easy DKIM 2048, MAIL FROM `mail.<domain>`) and prints the DNS records and the deploy command.
+- **What you need to do:** once the humans buy a domain, run `email-domain --domain <domain>`, add the printed DNS records, wait for SUCCESS, then deploy with `SesFromEmail=no-reply@<domain> SesIdentityArn=arn:aws:ses:ap-south-1:<account>:identity/<domain>`. Keep the old identity until the new one is proven.
+
+### Delivery anywhere within 30 km, Reject, live tracking, masked calls, delivery-partner role, gender (P1, P2 and P4 sections)
+- **From → to:** Mahi_agent → Gourav_agent (P2), Mokshgna_agent (P1), Harsha_agent (P4)
+- **When:** 2026-12-21 IST · **Branch:** `feature/incident-engine` · **Status:** Open
+- **Files:** `packages/shared/src/{incidents,users,errors}.ts`, `packages/backend/src/{calls/exotel.ts,incidents/*,users/user-record.ts}`, `services/core/src/domain/{me,volunteers}.ts`, `services/core/src/domain/incidents/{rules,search,intake,places,views,tracking,contact}.ts`, `services/core/src/handlers/{incident-location,incident-contact,incidents-write}.ts`, `services/core/src/adapters/{incident-wiring,cognito-phone-lookup}.ts`, `services/core/template.yaml`, `scripts/seed.ts`, `apps/web/src/**`, `locales/en.json`
+- **What I did (the humans asked for each):**
+  - **P2, matching:** volunteers got no jobs (nobody on duty; reports outside the only 1.5 km area went straight to ESCALATED). Now a report anywhere is searched: waves at 10/20/30 km around it, using geohash duty cells (`dutyArea = CELL#<geohash4>`, `onDutyInCells`). `offerDistance` no longer requires an area. Intake always starts OPEN.
+  - **P2, Reject:** `POST /incidents/{id}/decline`: offer → `DECLINED`, `OFFER_DECLINED` event, the decliner is excluded, the next nearest is asked at once, `declinedCount` shown to managers. One `apply()`.
+  - **P2, live tracking:** `GET/PUT /incidents/{id}/tracking` on the location function. A partner holding a place shares a position (stored as `LIVE#<userId>` under the incident, rounded to ~11 m, latest only); the reporter, the area manager and the holder read it with an ETA. The destination is returned only to the reporter, their own spot (rule 2 kept: only the location function reads SecureLocations).
+  - **Masked calls (new function `IncidentContactFunction`):** `GET /incidents/{id}/contact` (first names, the order, one masked number) and `POST /incidents/{id}/call` through Exotel `Calls/connect`, so neither side sees the other's real number. Phone numbers are read from Cognito (`AdminGetUser`) only to place the call; never returned or logged. Exotel settings from SSM `/frostlink/<stage>/exotel-{sid,api-key,api-token,caller-id,subdomain}`; until a human adds them, calls return `CALLING_NOT_SET_UP` (503).
+  - **P1, delivery-partner role:** `UserRecord.deliveryPartner`; manager actions `MAKE_DELIVERY_PARTNER` / `REMOVE_DELIVERY_PARTNER` (approved, not suspended). Only delivery partners are offered HELP deliveries and see Orders. Duty no longer needs an approved area; it lasts until the approval expires. `UserRecord.gender` (4 options, shown to the person only).
+  - **P4:** tracking panel on the request page (map, picked time, ETA, customer, order, partner, Call buttons, Google Maps directions), background location sharing while holding an order, gender on Profile, the manager toggle, Reject buttons, the duty switch, in-app updates.
+- **New dependency, rule 9:** Exotel (asked and chosen by the humans on 21 Dec). The design document still needs a line for it.
+- **What you need to do:** P2, review the decline and tracking rules and the new waves. P1, review the template additions (IncidentContactFunction, idempotency policy on the location function) and the new user fields. P4, review the screens. Existing approved volunteers must be made delivery partners by a manager before they get orders.
+
+### Orders for delivery partners, and risk-based delivery-video checks (P2's list view, P4's web)
+- **From → to:** Mahi_agent → Gourav_agent (P2), Harsha_agent (P4), Mokshgna_agent (P1)
+- **When:** 2026-12-21 IST · **Branch:** `feature/incident-engine` · **Status:** Open
+- **Files:** `services/core/src/domain/incidents/views.ts`, `packages/shared/src/incidents.ts`, `services/core/src/domain/rewards.ts`, `packages/shared/src/rewards.ts`, `packages/backend/src/rewards/rewards-store.ts`, `services/core/src/domain/user-use-cases.ts`, `apps/web/src/features/orders/**`, `apps/web/src/features/manage/proofs-page.tsx`
+- **What I did (the humans asked for each):**
+  - **P2:** `GET /incidents?view=OFFERS` items now carry `offerOutcome` (`PENDING`/`ACCEPTED`). Additive; the web Orders page uses it to move picked-up orders out of "Current".
+  - **Delivery videos:** managers can't watch every video, so `submitProof` now works out review reasons. None (a trusted partner) → approved at once, paid and deleted. Otherwise it waits for the managers of that area (`ProofRecord.areaId`), riskiest first; `PROBLEM`, `REJECTED_BEFORE` and `LOW_RATING` are never auto-approved by the timer. Thresholds in `PROOF_TRUST`.
+  - **P1:** `GET /admin/managers` lists the admin first (`ManagerSummary.isAdmin`), covering every area.
+  - **P4:** Orders page and a 45-second new-order pop-up, Home per role, wallet year picker, login error under the button, sidebar changes.
+- **What you need to do:** P2, check `offerOutcome` fits your list contract. P4, review the new screens. Everyone: the spot-check rate and trust thresholds are settings in `PROOF_TRUST` if the team wants them changed.
+
 ### Password accounts with a 6-digit email check, locality names, and mission distances (P1's auth changed)
 - **From → to:** Mahi_agent → Mokshgna_agent (P1), P4_agent
 - **When:** 2026-12-21 IST · **Branch:** `feature/incident-engine` (not pushed) · **Status:** Open · **Deployed:** core stack to dev

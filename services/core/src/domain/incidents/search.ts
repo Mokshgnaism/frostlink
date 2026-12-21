@@ -1,8 +1,12 @@
 // The search: offers in three widening waves, then escalation (design §6.3; MAT-1, MAT-2).
 // Each wave is a timer carrying its episode; a wave from an older episode does nothing.
 import type { IncidentRecord, OfferRecord } from '@frostlink/backend';
+import type { IncidentAggregate } from '@frostlink/backend';
 import {
+  DUTY_CELL_PRECISION,
   ESCALATE_AFTER_MINUTES,
+  dutyCellKey,
+  geohashesCovering,
   OFFERS_PER_WAVE,
   SEARCHING_STATES,
   SEARCH_WAVES_KM,
@@ -21,6 +25,36 @@ function isSearchCurrent(incident: IncidentRecord, episode: number | undefined):
   );
 }
 
+/**
+ * The nearest eligible on-duty volunteers within `waveKm` of the report, not yet offered
+ * (MAT-1, MAT-2). Reads only the duty cells near the report (21 Dec: works anywhere). A report
+ * with no point is searched around its area's centre.
+ */
+export async function nearestVolunteers(
+  ports: IncidentPorts,
+  aggregate: IncidentAggregate,
+  waveKm: number,
+  now: Date,
+  limit: number,
+): Promise<{ userId: string; distanceM: number | null }[]> {
+  const { incident } = aggregate;
+  const centre =
+    incident.roundedLocation ??
+    (await ports.areas.list()).find((area) => area.areaId === incident.areaId)?.centre ??
+    null;
+  if (!centre) return [];
+  const cells = geohashesCovering(centre, waveKm * 1000, DUTY_CELL_PRECISION).map(dutyCellKey);
+  const pool = await ports.volunteers.onDutyInCells(cells, now);
+  const unique = [...new Map(pool.map((user) => [user.userId, user])).values()];
+  return unique
+    .flatMap((user) => {
+      const fit = offerDistance(user, aggregate, waveKm, now);
+      return fit ? [{ userId: user.userId, distanceM: fit.distanceM }] : [];
+    })
+    .sort((a, b) => (a.distanceM ?? Infinity) - (b.distanceM ?? Infinity))
+    .slice(0, limit);
+}
+
 /** Offers the incident to the nearest volunteers not yet offered, within this wave's radius. */
 export async function runSearchWave(
   ports: IncidentPorts,
@@ -33,16 +67,8 @@ export async function runSearchWave(
     const aggregate = await ports.incidents.get(task.incidentId);
     if (!aggregate || !isSearchCurrent(aggregate.incident, task.episode)) return null;
     const { incident } = aggregate;
-    const pool = await ports.volunteers.onDutyIn(incident.areaId, now);
-
     // MAT-2: nearest first; unknown distances after known ones.
-    const chosen = pool
-      .flatMap((user) => {
-        const fit = offerDistance(user, aggregate, waveKm, now);
-        return fit ? [{ userId: user.userId, distanceM: fit.distanceM }] : [];
-      })
-      .sort((a, b) => (a.distanceM ?? Infinity) - (b.distanceM ?? Infinity))
-      .slice(0, OFFERS_PER_WAVE);
+    const chosen = await nearestVolunteers(ports, aggregate, waveKm, now, OFFERS_PER_WAVE);
 
     const offers: OfferRecord[] = chosen.map(({ userId, distanceM }) => ({
       incidentId: incident.incidentId,

@@ -22,6 +22,9 @@ import {
 import {
   autoApproveProof,
   createProofLink,
+  isSpotCheck,
+  managerProofs,
+  proofReviewReasons,
   decidePayout,
   decideProof,
   decideRedemption,
@@ -306,6 +309,106 @@ describe('delivery videos', () => {
     expect(await rewards.getProof(first, a)).toMatchObject({ state: 'VERIFIED', auto: true });
     await autoApproveProof(ports, task, new Date(Date.parse(view.dueAt) + 2)); // replay: no-op
     expect(rewards.wallets.get(a)).toBe(50);
+  });
+});
+
+describe('risk-based video checks (21 Dec): managers only see the risky ones', () => {
+  const trusted = {
+    verified: 5,
+    rejectedBefore: false,
+    ratingSum: 0,
+    ratingCount: 0,
+    problem: false,
+    spotCheck: false,
+  };
+
+  it('a trusted partner needs no check; each risk adds a reason, most serious first', () => {
+    expect(proofReviewReasons(trusted)).toEqual([]);
+    expect(proofReviewReasons({ ...trusted, verified: 4 })).toEqual(['NEW_PARTNER']);
+    expect(proofReviewReasons({ ...trusted, spotCheck: true })).toEqual(['SPOT_CHECK']);
+    expect(proofReviewReasons({ ...trusted, ratingSum: 6, ratingCount: 3 })).toEqual([
+      'LOW_RATING',
+    ]);
+    expect(proofReviewReasons({ ...trusted, ratingSum: 2, ratingCount: 2 })).toEqual([]); // too few
+    expect(
+      proofReviewReasons({ ...trusted, problem: true, rejectedBefore: true, verified: 0 }),
+    ).toEqual(['PROBLEM', 'REJECTED_BEFORE', 'NEW_PARTNER']);
+  });
+
+  it('about 5 in 100 deliveries are spot-checked, and the same one always is', () => {
+    const ids = Array.from({ length: 2000 }, (_, index) => `incident-${String(index)}`);
+    const checked = ids.filter((id) => isSpotCheck(id, 'partner-1')).length;
+    expect(checked).toBeGreaterThan(40);
+    expect(checked).toBeLessThan(200);
+    expect(isSpotCheck('incident-7', 'partner-1')).toBe(isSpotCheck('incident-7', 'partner-1'));
+  });
+
+  it('a trusted partner is paid the moment the video is uploaded, with no manager', async () => {
+    const { world, ports, rewards, videos } = setup();
+    const volunteer = addVolunteer(world, 1, 0.5);
+    for (let index = 0; index < 5; index += 1) {
+      await rewards.createProof({
+        incidentId: `old-${String(index)}`,
+        userId: volunteer,
+        partner: { userId: 'partner', displayName: 'Ravi' },
+        category: 'BLANKETS',
+        key: null,
+        state: 'VERIFIED',
+        uploadedAt: world.now.toISOString(),
+        dueAt: world.now.toISOString(),
+        decidedAt: world.now.toISOString(),
+        decidedBy: null,
+        auto: false,
+        fee: 50,
+        currency: 'INR',
+      });
+    }
+    const id = await report(world);
+    await deliver(world, volunteer, id);
+    const { link, view } = await uploadVideo(ports, videos, world.user(volunteer), id, world.now);
+    if (isSpotCheck(id, volunteer)) {
+      expect(view.state).toBe('PENDING'); // this one drew a spot check
+      return;
+    }
+    expect(view).toMatchObject({ state: 'VERIFIED', auto: true });
+    expect(rewards.wallets.get(volunteer)).toBe(50);
+    expect(videos.deleted).toEqual([link.key]);
+    expect((await managerProofs(ports, manager(world))).items).toEqual([]);
+  });
+
+  it('a held video is never approved by the clock; managers see only their areas', async () => {
+    const { world, ports, rewards, videos } = setup();
+    const a = addVolunteer(world, 1, 0.5);
+    const id = await report(world);
+    await deliver(world, a, id);
+    await rewards.createProof({
+      incidentId: 'old-rejected',
+      userId: a,
+      partner: { userId: 'partner', displayName: 'Ravi' },
+      category: 'FOOD',
+      key: null,
+      state: 'REJECTED',
+      uploadedAt: world.now.toISOString(),
+      dueAt: world.now.toISOString(),
+      decidedAt: world.now.toISOString(),
+      decidedBy: 'someone',
+      auto: false,
+      fee: 50,
+      currency: 'INR',
+    });
+    const { view } = await uploadVideo(ports, videos, world.user(a), id, world.now);
+    const areaId = (await world.incidents.get(id))?.incident.areaId ?? '';
+    const local: UserRecord = { ...manager(world), managerOf: [areaId] };
+    const list = await managerProofs(ports, local);
+    expect(list.items[0]).toMatchObject({ hold: true });
+    expect(list.items[0]?.reasons).toContain('REJECTED_BEFORE');
+
+    const task = { kind: 'PROOF_AUTO_APPROVE' as const, incidentId: id, userId: a };
+    await autoApproveProof(ports, task, new Date(Date.parse(view.dueAt) + 1));
+    expect((await rewards.getProof(id, a))?.state).toBe('PENDING');
+
+    const elsewhere: UserRecord = { ...manager(world), role: 'MANAGER', managerOf: ['other-area'] };
+    expect((await managerProofs(ports, elsewhere)).items).toEqual([]);
   });
 });
 

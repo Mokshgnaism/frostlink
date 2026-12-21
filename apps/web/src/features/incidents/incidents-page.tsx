@@ -81,7 +81,7 @@ export function IncidentsPage() {
       ) : list.data.items.length === 0 ? (
         <div className="space-y-4">
           <p className="text-haze">{t(`incidents.empty.${view}`)}</p>
-          {view === 'MINE' ? (
+          {view === 'MINE' && !isManager ? (
             <ButtonLink to="/report" variant="lit">
               {t('incidents.report')}
             </ButtonLink>

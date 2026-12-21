@@ -4,7 +4,14 @@
 // Written by P3 for the whole team (docs/plans/incident-engine.md); P2 owns packages/shared.
 import { z } from 'zod';
 import type { Funding, ProofView } from './rewards.ts';
-import { PageQuerySchema, UlidSchema, type AreaId, type LatLng } from './common.ts';
+import {
+  LatLngSchema,
+  PageQuerySchema,
+  UlidSchema,
+  type AreaId,
+  type IsoDateTime,
+  type LatLng,
+} from './common.ts';
 import type { JobType } from './users.ts';
 import {
   REPORT_CATEGORIES,
@@ -72,7 +79,8 @@ export type PlaceState = (typeof PLACE_STATES)[number];
 /** Places that count against placesTotal. */
 export const HELD_PLACE_STATES: readonly PlaceState[] = ['ASSIGNED', 'IN_PROGRESS'];
 
-export const OFFER_OUTCOMES = ['PENDING', 'ACCEPTED'] as const;
+// DECLINED (21 Dec): the volunteer said no; the next nearest volunteer is asked at once.
+export const OFFER_OUTCOMES = ['PENDING', 'ACCEPTED', 'DECLINED'] as const;
 export type OfferOutcome = (typeof OFFER_OUTCOMES)[number];
 
 // ------------------------------------------------------------------ events (STA-1)
@@ -98,6 +106,7 @@ export const INCIDENT_EVENT_TYPES = [
   'INCIDENT_CLOSED_UNMET',
   'PLACES_CHANGED',
   'LOCATION_RELEASED',
+  'OFFER_DECLINED',
 ] as const;
 export type IncidentEventType = (typeof INCIDENT_EVENT_TYPES)[number];
 
@@ -124,8 +133,14 @@ export type ActorRole = 'REPORTER' | 'VOLUNTEER' | 'MANAGER' | 'SYSTEM';
 
 // ------------------------------------------------------------------ constants (all through TIME_SCALE)
 
-/** Search waves: 2 km at once, 5 km after 10 min, 10 km after 20 min (MAT-2, design §6.3). */
-export const SEARCH_WAVES_KM = [2, 5, 10] as const;
+/**
+ * Search waves (changed 21 Dec at the humans' request: FrostLink works anywhere, and a report
+ * reaches volunteers within 30 km of where it was made): 10 km at once, 20 km after 10 min,
+ * 30 km after 20 min, nearest first (MAT-2, design §6.3).
+ */
+export const SEARCH_WAVES_KM = [10, 20, 30] as const;
+/** The furthest a volunteer is asked to travel to a report. */
+export const MATCH_RADIUS_KM = 30;
 export const WAVE_INTERVAL_MINUTES = 10;
 export const OFFERS_PER_WAVE = 5;
 /** OPEN for 30 minutes with no acceptance → ESCALATED (only if nobody holds a place). */
@@ -291,6 +306,7 @@ export type ListIncidentsQuery = z.infer<typeof ListIncidentsQuerySchema>;
 /** Buttons the caller may press now; the server checks again on every request. */
 export const INCIDENT_ACTIONS = [
   'ACCEPT',
+  'DECLINE',
   'START',
   'CHECK_IN',
   'RELEASE',
@@ -319,6 +335,10 @@ export interface IncidentSummary {
   updatedAt: string;
   /** For a volunteer's offers: rough distance from their duty base, or null if unknown. */
   roughDistanceM?: number | null;
+  /** For a volunteer's offers (21 Dec, Orders): PENDING until they accept or decline it. */
+  offerOutcome?: OfferOutcome;
+  /** How many volunteers declined it (21 Dec); managers are told when this goes up. */
+  declinedCount?: number;
 }
 
 export interface PlaceView {
@@ -436,3 +456,40 @@ export const ManagerDecisionRequestSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('RELEASE_LOCATION'), reason: decisionReason }).strict(),
 ]);
 export type ManagerDecisionRequest = z.infer<typeof ManagerDecisionRequestSchema>;
+
+// ------------------------------------------------------------------ live tracking (21 Dec)
+
+/**
+ * PUT /incidents/{id}/tracking: the delivery partner's phone sends where it is, every ~15 s,
+ * while they hold a place (from pick-up until delivered). Rounded to ~10 m before it is stored.
+ */
+export const LivePositionSchema = z
+  .object({ point: LatLngSchema, accuracyM: z.number().min(0).max(10_000).optional() })
+  .strict();
+export type LivePosition = z.infer<typeof LivePositionSchema>;
+/** Partner positions older than this are not shown. */
+export const LIVE_POSITION_STALE_MINUTES = 5;
+/** City riding speed for the time estimate, and the road-vs-straight-line factor. */
+export const DELIVERY_SPEED_KMH = 20;
+export const ROAD_FACTOR = 1.3;
+
+/** GET /incidents/{id}/tracking: for the reporter and the delivery partner, Swiggy-style. */
+export interface LiveTracking {
+  pickedAt: IsoDateTime;
+  startedAt: IsoDateTime | null;
+  partner: { displayName: string; point: LatLng | null; at: IsoDateTime | null };
+  /** The reporter's own spot, shown only to the reporter (the partner reads it via /location). */
+  destination: LatLng | null;
+  distanceM: number | null;
+  etaMinutes: number | null;
+}
+
+/** GET /incidents/{id}/contact: names, the order, and the masked number both sides call. */
+export interface DeliveryContact {
+  reporter: { displayName: string };
+  partner: { displayName: string } | null;
+  order: { category: ReportCategory; quantity: number | null; people: number | null };
+  /** The masked (Exotel) number, the same for both sides; null until calling is set up. */
+  callNumber: string | null;
+  canCall: boolean;
+}

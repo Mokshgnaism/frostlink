@@ -19,3 +19,4 @@ export * from './rewards/in-memory-rewards-store.ts';
 export * from './rewards/rewards-store.ts';
 export * from './rewards/payment-gateway.ts';
 export * from './rewards/proof-videos.ts';
+export * from './calls/exotel.ts';

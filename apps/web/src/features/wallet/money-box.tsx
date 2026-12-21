@@ -1,11 +1,11 @@
-// Payments by year and month (21 Dec; moved from Profile to Wallet). Tap a year for its 12
+// Payments by year and month (21 Dec; moved from Profile to Wallet). A year list (down arrow)
+// picks the year, this year by default: this year shows January to now, earlier years all 12
 // months. Each row: the month (or year) with the coins under it on the left; earned and spent on
 // the right, in the person's currency.
 import type { MonthMoney } from '@frostlink/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TextButton } from '../../components/ui/button.tsx';
-import { BackIcon, ChevronIcon } from '../../components/ui/icons.tsx';
+import { ChevronIcon } from '../../components/ui/icons.tsx';
 import { ListSkeleton } from '../../components/ui/skeleton.tsx';
 import { errorKey } from '../../lib/api.ts';
 import { formatMoney } from '../../lib/money.ts';
@@ -48,31 +48,60 @@ function Row({
 export function MoneyBox() {
   const { t, i18n } = useTranslation();
   const summary = useMoneySummary();
-  const [year, setYear] = useState<number | null>(null);
+  const now = new Date();
+  const thisYear = now.getFullYear();
+  const [year, setYear] = useState<number>(thisYear);
   const monthName = (yearValue: number, month: number) =>
     new Intl.DateTimeFormat(i18n.language || 'en', { month: 'long', year: 'numeric' }).format(
       new Date(Date.UTC(yearValue, month - 1, 15)),
     );
   const data = summary.data;
-  const chosen = data?.years.find((item) => item.year === year) ?? null;
+  const chosen =
+    data?.years.find((item) => item.year === year) ??
+    data?.years.find((item) => item.year === thisYear) ??
+    data?.years[0] ??
+    null;
+  // This year: January up to this month. Earlier years: all 12 months. Newest first.
+  const months = chosen
+    ? chosen.months
+        .filter((month) => chosen.year < thisYear || month.month <= now.getMonth() + 1)
+        .reverse()
+    : [];
 
   return (
     <section className="rounded-group border border-mist p-4 sm:p-5">
-      <h2 className="sign text-xl">{t('profile.paymentsTitle')}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="sign text-xl">{t('profile.paymentsTitle')}</h2>
+        {data && data.years.length > 0 ? (
+          <label className="relative">
+            <span className="sr-only">{t('profile.chooseYear')}</span>
+            <select
+              value={chosen?.year ?? thisYear}
+              onChange={(event) => {
+                setYear(Number(event.target.value));
+              }}
+              className="min-h-11 appearance-none rounded-field border-2 border-mist bg-night py-1 pr-10 pl-3 font-semibold text-frost"
+            >
+              {data.years.map((item) => (
+                <option key={item.year} value={item.year}>
+                  {item.year}
+                </option>
+              ))}
+            </select>
+            <ChevronIcon
+              size={18}
+              className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rotate-90 text-haze"
+            />
+          </label>
+        ) : null}
+      </div>
       {summary.isPending ? (
         <ListSkeleton rows={2} />
       ) : !data ? (
         <p className="mt-2 text-haze">{t(errorKey(summary.error))}</p>
       ) : chosen ? (
         <>
-          <TextButton
-            onClick={() => {
-              setYear(null);
-            }}
-          >
-            <BackIcon size={18} /> {t('profile.allYears')}
-          </TextButton>
-          <div className="mt-2 flex items-center justify-between gap-4 rounded-field bg-fog px-4 py-3">
+          <div className="mt-3 flex items-center justify-between gap-4 rounded-field bg-fog px-4 py-3">
             <Row
               title={t('profile.yearTotal', { year: chosen.year })}
               totals={chosen}
@@ -81,7 +110,7 @@ export function MoneyBox() {
             />
           </div>
           <ul className="mt-3 divide-y divide-mist">
-            {[...chosen.months].reverse().map((month) => (
+            {months.map((month) => (
               <li key={month.month} className="flex items-center justify-between gap-4 py-3">
                 <Row
                   title={monthName(chosen.year, month.month)}
@@ -92,36 +121,7 @@ export function MoneyBox() {
             ))}
           </ul>
         </>
-      ) : (
-        <>
-          <p className="mt-1 text-sm text-haze">{t('profile.paymentsBody')}</p>
-          <ul className="mt-3 space-y-2">
-            {data.years.map((item) => (
-              <li key={item.year}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setYear(item.year);
-                  }}
-                  className="flex w-full items-center justify-between gap-4 rounded-field bg-fog px-4 py-3 text-left transition-colors hover:bg-mist"
-                >
-                  <Row
-                    title={
-                      <span className="inline-flex items-center gap-2">
-                        {item.year}
-                        <ChevronIcon size={18} className="text-haze" />
-                      </span>
-                    }
-                    totals={item}
-                    currency={data.currency}
-                    strong
-                  />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      ) : null}
     </section>
   );
 }

@@ -9,14 +9,17 @@
     "seed": "node --experimental-transform-types --no-warnings seed.ts",
     "smoke:p1": "node --experimental-transform-types --no-warnings smoke-p1.ts",
     "scenarios": "node --experimental-transform-types --no-warnings scenarios/incident-loop.ts",
+    "scenarios:anywhere": "node --experimental-transform-types --no-warnings scenarios/anywhere.ts",
     "web-env": "node --experimental-transform-types --no-warnings web-env.ts",
-    "deploy-web": "node --experimental-transform-types --no-warnings deploy-web.ts"
+    "deploy-web": "node --experimental-transform-types --no-warnings deploy-web.ts",
+    "email-domain": "node --experimental-transform-types --no-warnings email-domain.ts"
   },
   "dependencies": {
     "@aws-sdk/client-amplify": "3.1193.0",
     "@aws-sdk/client-cognito-identity-provider": "3.1193.0",
     "@aws-sdk/client-dynamodb": "3.1193.0",
     "@aws-sdk/client-location": "3.1193.0",
+    "@aws-sdk/client-sesv2": "3.1193.0",
     "@aws-sdk/client-ssm": "3.1193.0",
     "@aws-sdk/lib-dynamodb": "3.1193.0",
     "@frostlink/backend": "workspace:*",
