@@ -17,7 +17,13 @@ import { rewardsPorts, rewardsStore } from '../adapters/rewards-wiring.ts';
 import { myProof } from '../domain/rewards.ts';
 import { apiDeps } from '../adapters/wiring.ts';
 import { cancelIncident, confirmIncident, finishIncident } from '../domain/incidents/outcome.ts';
-import { acceptPlace, checkIn, releasePlace, startPlace } from '../domain/incidents/places.ts';
+import {
+  acceptPlace,
+  checkIn,
+  declineOffer,
+  releasePlace,
+  startPlace,
+} from '../domain/incidents/places.ts';
 import { getIncidentDetail } from '../domain/incidents/views.ts';
 
 async function detailAfter(user: UserRecord, incidentId: string, now: Date) {
@@ -33,6 +39,15 @@ const routes: Record<string, ApiHandler> = {
     { auth: 'APPROVED_VOLUNTEER', params: IncidentParamsSchema, body: AcceptRequestSchema },
     async ({ user, params, body, now }) => {
       await acceptPlace(incidentPorts, user, params.incidentId, body, now);
+      return detailAfter(user, params.incidentId, now);
+    },
+  ),
+  // 21 Dec: say no to an offer; the next nearest volunteer is asked at once.
+  'POST /incidents/{incidentId}/decline': withApi(
+    apiDeps,
+    { auth: 'APPROVED_VOLUNTEER', params: IncidentParamsSchema },
+    async ({ user, params, now }) => {
+      await declineOffer(incidentPorts, user, params.incidentId, now);
       return detailAfter(user, params.incidentId, now);
     },
   ),

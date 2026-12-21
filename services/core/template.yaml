@@ -1256,6 +1256,9 @@ Resources:
         Accept:
           Type: HttpApi
           Properties: { ApiId: !Ref HttpApi, Method: POST, Path: '/incidents/{incidentId}/accept' }
+        Decline:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: '/incidents/{incidentId}/decline' }
         Start:
           Type: HttpApi
           Properties: { ApiId: !Ref HttpApi, Method: POST, Path: '/incidents/{incidentId}/start' }
@@ -1276,6 +1279,48 @@ Resources:
           Type: HttpApi
           Properties: { ApiId: !Ref HttpApi, Method: POST, Path: '/incidents/{incidentId}/cancel' }
 
+  # The delivery card and masked calls through Exotel (21 Dec). Reads the Exotel settings a
+  # human added to SSM and, only to connect a call, the two phone numbers from Cognito.
+  IncidentContactFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub frostlink-${Stage}-incident-contact
+      Handler: index.handler
+      CodeUri: dist/incident-contact/
+      Description: GET /incidents/{incidentId}/contact, POST /incidents/{incidentId}/call
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref UsersTable
+          INCIDENTS_TABLE: !Ref IncidentsTable
+          EVENTS_TABLE: !Ref EventsTable
+          USER_POOL_ID: !Ref UserPool
+      Policies:
+        - !Ref UsersAccessPolicy
+        - !Ref IdempotencyAccessPolicy
+        - DynamoDBReadPolicy:
+            TableName: !Ref IncidentsTable
+        - Statement:
+            - Effect: Allow
+              Action: cognito-idp:AdminGetUser
+              Resource: !GetAtt UserPool.Arn
+            - Effect: Allow
+              Action: ssm:GetParameters
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/frostlink/${Stage}/exotel-*'
+            - Effect: Allow
+              Action: kms:Decrypt
+              Resource: '*'
+              Condition:
+                StringEquals:
+                  kms:ViaService: !Sub 'ssm.${AWS::Region}.amazonaws.com'
+      Events:
+        GetContact:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: '/incidents/{incidentId}/contact' }
+        PostCall:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: '/incidents/{incidentId}/call' }
+
   # The only HTTP function that may read an exact location (rule 2, TRU-5).
   IncidentLocationFunction:
     Type: AWS::Serverless::Function
@@ -1283,7 +1328,7 @@ Resources:
       FunctionName: !Sub frostlink-${Stage}-incident-location
       Handler: index.handler
       CodeUri: dist/incident-location/
-      Description: GET /incidents/{incidentId}/location (TRU-4, TRU-5, TRU-6, SAF-3)
+      Description: GET /incidents/{incidentId}/location (TRU-4, TRU-5, TRU-6, SAF-3), live tracking
       Environment:
         Variables:
           USERS_TABLE: !Ref UsersTable
@@ -1293,6 +1338,8 @@ Resources:
           ACCESS_LOG_TABLE: !Ref AccessLogTable
       Policies:
         - !Ref UsersAccessPolicy
+        # PUT /tracking is a write, so it claims an idempotency key (21 Dec).
+        - !Ref IdempotencyAccessPolicy
         - DynamoDBReadPolicy:
             TableName: !Ref IncidentsTable
         - Statement:
@@ -1302,10 +1349,23 @@ Resources:
             - Effect: Allow
               Action: dynamodb:PutItem
               Resource: !GetAtt AccessLogTable.Arn
+            # Live tracking (21 Dec): the partner's latest position, item sk LIVE#<userId>.
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt IncidentsTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['INC#*']
       Events:
         GetLocation:
           Type: HttpApi
           Properties: { ApiId: !Ref HttpApi, Method: GET, Path: '/incidents/{incidentId}/location' }
+        GetTracking:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: '/incidents/{incidentId}/tracking' }
+        PutTracking:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: PUT, Path: '/incidents/{incidentId}/tracking' }
 
   ManagerIncidentsFunction:
     Type: AWS::Serverless::Function

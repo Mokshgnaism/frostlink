@@ -282,6 +282,14 @@
     "locationBody": "Used to show how far missions are from you. Kept on this phone only."
   },
   "profile": {
+    "gender": "Gender",
+    "genderHint": "Only you can see this.",
+    "genders": {
+      "FEMALE": "Female",
+      "MALE": "Male",
+      "OTHER": "Other",
+      "PREFER_NOT_TO_SAY": "Prefer not to say"
+    },
     "reports": "reports",
     "open": "open now",
     "jobsDone": "helps done",
@@ -347,12 +355,14 @@
       "SUSPENDED": "A manager suspended your account. You won't get requests."
     },
     "duty": "On duty",
-    "dutyOn": "On duty until {{time}}",
+    "dutyOn": "On duty",
     "dutyOff": "Off duty",
     "goOnDuty": "Go on duty",
     "goOffDuty": "Go off duty",
     "dutyNeedsLocation": "We read your location once to start duty, saved to about 100 m. You aren't tracked.",
-    "dutyStarted": "You're on duty for 4 hours",
+    "dutyStarted": "You're on duty. Orders within 30 km will come to you until you go off duty.",
+    "availableTitle": "You're on duty",
+    "availableBody": "New orders within 30 km of where you went on duty pop up here and on every screen.",
     "dutyEnded": "You're off duty",
     "travel": "How far will you go?",
     "travelValue": "{{km}} km",
@@ -363,7 +373,7 @@
     "jobs_one": "{{count}} confirmed job",
     "jobs_other": "{{count}} confirmed jobs",
     "offDutyTitle": "You are off duty",
-    "offDutyBody": "Help requests only reach volunteers who are on duty nearby. Go on duty to start getting them."
+    "offDutyBody": "Orders only reach volunteers who are on duty within 30 km. Go on duty to start getting them."
   },
   "jobType": {
     "BLANKETS": "Blankets",
@@ -439,14 +449,21 @@
       "APPROVE": "Approve",
       "MAKE_TRUSTED": "Make Trusted",
       "REJECT": "Reject",
-      "SUSPEND": "Suspend"
+      "SUSPEND": "Suspend",
+      "MAKE_DELIVERY_PARTNER": "Make delivery partner",
+      "REMOVE_DELIVERY_PARTNER": "Remove delivery partner"
     },
     "actionDone": {
       "APPROVE": "Approved",
       "MAKE_TRUSTED": "Made Trusted",
       "REJECT": "Rejected",
-      "SUSPEND": "Suspended"
+      "SUSPEND": "Suspended",
+      "MAKE_DELIVERY_PARTNER": "Made a delivery partner",
+      "REMOVE_DELIVERY_PARTNER": "No longer a delivery partner"
     },
+    "deliveryPartner": "Delivery partner",
+    "deliveryYes": "Yes, gets orders",
+    "deliveryNo": "No",
     "meetingMode": "How did you meet?",
     "meeting": {
       "IN_PERSON": "In person",
@@ -528,6 +545,37 @@
       "OFFERS": "No offers right now. Offers come while you're on duty.",
       "AREA": "Nothing reported in your area yet."
     }
+  },
+  "tracking": {
+    "title": "Your order is on the way",
+    "partnerTitle": "Delivering this order",
+    "mapLabel": "Map with the delivery partner's live location",
+    "partnerPin": "Delivery partner",
+    "homePin": "Your location",
+    "waitingForPosition": "Waiting for the delivery partner's location. It shows here as soon as their phone shares it.",
+    "picked": "Order picked",
+    "eta": "Reaches you in",
+    "etaMinutes_one": "about {{count}} min",
+    "etaMinutes_other": "about {{count}} min",
+    "etaUnknown": "Not known yet",
+    "arrivesAt": "around {{time}}",
+    "directions": "Get directions",
+    "directionsHint": "Opens Google Maps with the route to the customer. Opening it is recorded, like every location view.",
+    "reporter": "Ordered by",
+    "partner": "Delivery partner",
+    "order": "Order",
+    "quantity_one": "{{count}} item",
+    "quantity_other": "{{count}} items",
+    "people_one": "For {{count}} person",
+    "people_other": "For {{count}} people",
+    "phone": "Phone:",
+    "noCallNumber": "Calling is not set up yet",
+    "callReporter": "Call customer",
+    "callPartner": "Call delivery partner",
+    "calling": "Calling you now. Pick up and we'll connect you.",
+    "maskedHint": "This is a FrostLink number. Your real number stays private on both sides.",
+    "sharing": "Sharing your live location with the customer",
+    "sharingBlocked": "Location is off. Turn it on so the customer can see you coming."
   },
   "incident": {
     "missing": "Request not found",
@@ -630,6 +678,7 @@
   "incidentEvent": {
     "INCIDENT_CREATED": "Reported",
     "OFFERS_SENT": "Volunteers nearby were asked",
+    "OFFER_DECLINED": "A volunteer said no; the next nearest was asked",
     "SEARCH_FOUND_NOBODY": "Nobody new was in range; searching wider",
     "PLACE_ACCEPTED": "A volunteer accepted",
     "PLACE_STARTED": "A volunteer started on the way",
@@ -728,10 +777,29 @@
     "IDENTITY_FAILED": "DigiLocker did not confirm the account. Start the verification again.",
     "IDENTITY_IN_USE": "This DigiLocker account has already verified another FrostLink account.",
     "NO_GOVERNMENT_ID": "No Aadhaar, PAN or driving licence was found in your DigiLocker.",
-    "PHONE_TAKEN": "Another account already uses this phone number."
+    "PHONE_TAKEN": "Another account already uses this phone number.",
+    "CALLING_NOT_SET_UP": "Calling is not set up yet. Ask the FrostLink team to switch it on.",
+    "NO_PHONE_NUMBER": "A phone number is missing. Add yours on your Profile, or ask the other person to add theirs.",
+    "CALL_FAILED": "The call could not be connected. Try again in a minute."
   },
   "time": {
     "ist": "{{time}} IST"
+  },
+  "updates": {
+    "open": "Open",
+    "openQueue": "Open the queue",
+    "assignedTitle": "A volunteer picked up your request",
+    "assignedBody": "Your {{category}} request has a volunteer.",
+    "onTheWayTitle": "Your volunteer is on the way",
+    "onTheWayBody": "Your {{category}} is coming.",
+    "deliveredTitle": "Your request was delivered",
+    "deliveredBody": "Your {{category}} was delivered. Confirm it arrived.",
+    "completedTitle": "Your request is completed",
+    "completedBody": "Your {{category}} request is done.",
+    "declinedTitle": "A volunteer rejected a request",
+    "declinedBody": "Someone said no to a {{category}} request. The next nearest volunteer is being asked.",
+    "escalatedTitle": "A request needs a manager",
+    "escalatedBody": "Nobody took a {{category}} request in time."
   },
   "orders": {
     "title": "Orders",
@@ -740,6 +808,8 @@
     "noCurrent": "No orders right now. New ones pop up here and on every screen.",
     "noPicked": "Orders you pick up show here. Open one to give your arrival time.",
     "pickUp": "Pick up",
+    "reject": "Reject",
+    "rejected": "Rejected. The next nearest volunteer is being asked.",
     "picking": "Picking up…",
     "needBy": "Needed by {{time}}",
     "alertTitle": "New order nearby",

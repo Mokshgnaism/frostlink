@@ -36,6 +36,7 @@ export function toSummary(incident: IncidentRecord): IncidentSummary {
     unconfirmed: incident.unconfirmed,
     createdAt: incident.createdAt,
     updatedAt: incident.updatedAt,
+    declinedCount: incident.declinedCount ?? 0,
   };
 }
 
@@ -69,7 +70,7 @@ export function availableActions(aggregate: IncidentAggregate, user: UserRecord)
     SEARCHING_STATES.includes(incident.state) &&
     incident.placesTaken < incident.placesTotal
   ) {
-    actions.push('ACCEPT');
+    actions.push('ACCEPT', 'DECLINE');
   }
   if (place?.state === 'ASSIGNED') actions.push('START', 'RELEASE');
   if (place?.state === 'IN_PROGRESS') {

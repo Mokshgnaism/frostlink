@@ -28,6 +28,8 @@ import type {
   IncidentListOptions,
   IncidentRecord,
   IncidentStore,
+  LivePositionRecord,
+  LivePositionStore,
   NewIncident,
   OfferRecord,
   PlaceRecord,
@@ -163,7 +165,9 @@ const FAILURE_MESSAGES: Partial<Record<ErrorCode, string>> = {
   TOO_MANY_OPEN_REPORTS: 'Too many open reports',
 };
 
-export class DynamoIncidentStore implements IncidentStore, SecureLocationReader, AccessLogWriter {
+export class DynamoIncidentStore
+  implements IncidentStore, SecureLocationReader, AccessLogWriter, LivePositionStore
+{
   private readonly db: DynamoDBDocumentClient;
 
   constructor(
@@ -323,6 +327,27 @@ export class DynamoIncidentStore implements IncidentStore, SecureLocationReader,
       }),
     );
     return (result.Items ?? []).map((item) => strip<IncidentEventRecord>(item));
+  }
+
+  /** One item per partner (pk INC#id, sk LIVE#user), overwritten every few seconds (21 Dec). */
+  async putLivePosition(record: LivePositionRecord): Promise<void> {
+    await this.db.send(
+      new PutCommand({
+        TableName: this.tables.incidents,
+        Item: { pk: incidentPk(record.incidentId), sk: `LIVE#${record.userId}`, ...record },
+      }),
+    );
+  }
+
+  async getLivePosition(incidentId: Ulid, userId: string): Promise<LivePositionRecord | null> {
+    const result = await this.db.send(
+      new GetCommand({
+        TableName: this.tables.incidents,
+        Key: { pk: incidentPk(incidentId), sk: `LIVE#${userId}` },
+        ConsistentRead: true,
+      }),
+    );
+    return result.Item ? strip<LivePositionRecord>(result.Item) : null;
   }
 
   async getLocation(incidentId: Ulid): Promise<SecureLocationRecord | null> {

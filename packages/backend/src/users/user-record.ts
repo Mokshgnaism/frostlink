@@ -2,6 +2,7 @@
 // Field list: docs/api/p1-platform-auth.md §4.
 import type {
   AreaId,
+  Gender,
   GovernmentId,
   IsoDateTime,
   JobType,
@@ -48,6 +49,10 @@ export interface UserRecord {
   currentAddress: string | null;
   /** ISO country the person chose on their profile (21 Dec). */
   country: string | null;
+  /** Private, only shown to the person (21 Dec). */
+  gender: Gender | null;
+  /** Set by a manager (21 Dec): only delivery partners are offered deliveries (HELP). */
+  deliveryPartner: boolean;
   /** Government ID seen through DigiLocker (21 Dec); never an ID number. */
   identity: {
     method: 'DIGILOCKER';
@@ -107,6 +112,8 @@ export function newUserRecord(userId: UserId, email: string, now: Date): UserRec
     permanentAddress: null,
     currentAddress: null,
     country: null,
+    gender: null,
+    deliveryPartner: false,
     identity: null,
     activeIncidentId: null,
     openReports: 0,

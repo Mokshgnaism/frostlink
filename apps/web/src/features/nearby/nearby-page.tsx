@@ -107,6 +107,8 @@ function useStories(missions: MissionSummary[]): Story[] {
   const me = useMe();
   const isVolunteer =
     me.data?.volunteer?.status === 'APPROVED' || me.data?.volunteer?.status === 'TRUSTED';
+  // Managers don't ask for help or take requests (21 Dec): their stories are missions only.
+  const isManager = me.data?.role === 'MANAGER' || me.data?.role === 'ADMIN';
   const mine = useIncidents('MINE');
   const offers = useIncidents('OFFERS', isVolunteer);
   const incidentStory = (incident: IncidentSummary, prefix: string): Story => ({
@@ -116,22 +118,27 @@ function useStories(missions: MissionSummary[]): Story[] {
     lit: true,
     icon: <TypeSign type={incident.type} size="sm" />,
   });
+  const forHelpers: Story[] = isManager
+    ? []
+    : [
+        {
+          key: 'report',
+          to: '/report',
+          label: t('feed.storyReport'),
+          lit: false,
+          icon: <PlusIcon size={28} />,
+        },
+        ...(offers.data?.items ?? [])
+          .filter((incident) => incident.state === 'OPEN')
+          .slice(0, 4)
+          .map((incident) => incidentStory(incident, 'offer')),
+        ...(mine.data?.items ?? [])
+          .filter((incident) => !FINAL.has(incident.state))
+          .slice(0, 3)
+          .map((incident) => incidentStory(incident, 'mine')),
+      ];
   return [
-    {
-      key: 'report',
-      to: '/report',
-      label: t('feed.storyReport'),
-      lit: false,
-      icon: <PlusIcon size={28} />,
-    },
-    ...(offers.data?.items ?? [])
-      .filter((incident) => incident.state === 'OPEN')
-      .slice(0, 4)
-      .map((incident) => incidentStory(incident, 'offer')),
-    ...(mine.data?.items ?? [])
-      .filter((incident) => !FINAL.has(incident.state))
-      .slice(0, 3)
-      .map((incident) => incidentStory(incident, 'mine')),
+    ...forHelpers,
     ...missions
       .filter((mission) => mission.state === 'OPEN')
       .slice(0, 8)

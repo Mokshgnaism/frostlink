@@ -23,6 +23,7 @@ import { useToast } from '../../components/ui/toast.tsx';
 import { errorKey } from '../../lib/api.ts';
 import {
   useAccept,
+  useDecline,
   useCancel,
   useCheckIn,
   useConfirm,
@@ -38,6 +39,7 @@ import { formatTime } from '../../lib/time.ts';
 import { FundingPanel } from './funding-panel.tsx';
 import { ProofPanel } from './proof-panel.tsx';
 import { StarRating } from './star-rating.tsx';
+import { shouldTrack, TrackingPanel } from './tracking-panel.tsx';
 
 const STATE_TONES: Record<IncidentState, Tone> = {
   OPEN: 'waiting',
@@ -78,6 +80,7 @@ function AcceptPanel({ incident }: { incident: IncidentDetail }) {
   const { t } = useTranslation();
   const toast = useToast();
   const accept = useAccept(incident.incidentId);
+  const decline = useDecline(incident.incidentId);
   const isHazard = incident.type !== 'HELP';
   const [safety, setSafety] = useState(false);
   return (
@@ -106,7 +109,21 @@ function AcceptPanel({ incident }: { incident: IncidentDetail }) {
       >
         {t('incident.accept')}
       </Button>
-      <ActionError error={accept.error} />
+      <Button
+        wide
+        className="mt-2"
+        disabled={decline.isPending}
+        onClick={() => {
+          decline.mutate(undefined, {
+            onSuccess: () => {
+              toast(t('orders.rejected'));
+            },
+          });
+        }}
+      >
+        {t('orders.reject')}
+      </Button>
+      <ActionError error={accept.error ?? decline.error} />
     </Panel>
   );
 }
@@ -610,6 +627,7 @@ export function IncidentPage() {
         <p className="mt-3 whitespace-pre-line text-haze">{incident.report.description}</p>
       ) : null}
 
+      {shouldTrack(incident, isAreaManager) ? <TrackingPanel incident={incident} /> : null}
       {can('ACCEPT') ? <AcceptPanel incident={incident} /> : null}
       {can('START') ? <StartPanel incident={incident} /> : null}
       {can('CHECK_IN') ? <CheckInPanel incident={incident} /> : null}

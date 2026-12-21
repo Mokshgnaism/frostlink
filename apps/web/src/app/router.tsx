@@ -27,8 +27,10 @@ import { ProfilePage } from '../features/me/profile-page.tsx';
 import { SettingsPage } from '../features/me/settings-page.tsx';
 import { ReportPage } from '../features/report/report-page.tsx';
 import { ApplyPage } from '../features/volunteer/apply-page.tsx';
+import { LiveTracker } from '../features/orders/live-tracker.tsx';
 import { OrderAlerts } from '../features/orders/order-alerts.tsx';
 import { OrdersPage } from '../features/orders/orders-page.tsx';
+import { useMe } from '../lib/queries.ts';
 import { useSession } from '../lib/session.ts';
 
 function RequireSession({ children }: { children: ReactNode }) {
@@ -48,6 +50,7 @@ function RequireSession({ children }: { children: ReactNode }) {
     <>
       {children}
       <OrderAlerts />
+      <LiveTracker />
     </>
   );
 }
@@ -64,6 +67,13 @@ function NotFound() {
 }
 
 const guarded = (element: ReactNode) => <RequireSession>{element}</RequireSession>;
+
+/** Gifts and the wallet aren't for managers or the admin (21 Dec): they go to Home. */
+function NotForManagers({ children }: { children: ReactNode }) {
+  const me = useMe();
+  if (me.data?.role === 'MANAGER' || me.data?.role === 'ADMIN') return <Navigate to="/" replace />;
+  return children;
+}
 
 export const router = createBrowserRouter([
   { path: '/sign-in', element: <SignInPage /> },
@@ -84,9 +94,23 @@ export const router = createBrowserRouter([
   { path: '/incidents', element: guarded(<IncidentsPage />) },
   { path: '/incidents/:incidentId', element: guarded(<IncidentPage />) },
   { path: '/manage/queue', element: guarded(<QueuePage />) },
-  { path: '/gifts', element: guarded(<GiftsPage />) },
+  {
+    path: '/gifts',
+    element: guarded(
+      <NotForManagers>
+        <GiftsPage />
+      </NotForManagers>,
+    ),
+  },
   { path: '/manage/gifts', element: guarded(<GiftsQueuePage />) },
-  { path: '/wallet', element: guarded(<WalletPage />) },
+  {
+    path: '/wallet',
+    element: guarded(
+      <NotForManagers>
+        <WalletPage />
+      </NotForManagers>,
+    ),
+  },
   { path: '/orders', element: guarded(<OrdersPage />) },
   { path: '/manage/videos', element: guarded(<ProofsPage />) },
   { path: '/manage/payouts', element: guarded(<PayoutsPage />) },

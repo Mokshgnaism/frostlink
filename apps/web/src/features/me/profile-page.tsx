@@ -2,13 +2,13 @@
 // addresses, verification with DigiLocker, and the person's reports (21 Dec: payments moved to
 // Wallet; Sign out to the sidebar; Settings to their own page).
 // Everything here is shown to this person only.
-import { PhoneSchema, type Me } from '@frostlink/shared';
+import { GENDERS, PhoneSchema, type Gender, type Me } from '@frostlink/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '../../components/ui/avatar.tsx';
 import { Button } from '../../components/ui/button.tsx';
-import { TextArea, TextField } from '../../components/ui/fields.tsx';
+import { ChoiceGroup, TextArea, TextField } from '../../components/ui/fields.tsx';
 import { CameraIcon, WarningIcon } from '../../components/ui/icons.tsx';
 import { Loading, Notice, Screen } from '../../components/ui/screen.tsx';
 import { StatusBadge } from '../../components/ui/status.tsx';
@@ -243,6 +243,7 @@ function DetailsForm({ me }: { me: Me }) {
   const [phoneNumber, setPhoneNumber] = useState(initialPhone.national);
   const [permanent, setPermanent] = useState(me.permanentAddress ?? '');
   const [current, setCurrent] = useState(me.currentAddress ?? '');
+  const [gender, setGender] = useState<Gender | null>(me.gender);
   const [error, setError] = useState<{ field: 'name' | 'phone' | null; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -276,6 +277,7 @@ function DetailsForm({ me }: { me: Me }) {
         update.mutateAsync({
           fullName: fullName.trim(),
           country,
+          gender,
           permanentAddress: permanent.trim() || null,
           currentAddress: current.trim() || null,
         }),
@@ -309,6 +311,14 @@ function DetailsForm({ me }: { me: Me }) {
         error={error?.field === 'name' ? error.text : undefined}
       />
       <EmailChange me={me} />
+      <ChoiceGroup
+        label={t('profile.gender')}
+        hint={t('profile.genderHint')}
+        columns={2}
+        options={GENDERS.map((value) => ({ value, label: t(`profile.genders.${value}`) }))}
+        value={gender ?? undefined}
+        onChange={setGender}
+      />
       <CountrySelect
         label={t('profile.country')}
         placeholder={t('profile.countryPlaceholder')}

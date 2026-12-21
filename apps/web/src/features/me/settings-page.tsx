@@ -392,9 +392,12 @@ export function SettingsPage() {
           <Section id="home" title={t('me.homeTitle')}>
             <HomeSection me={me.data} />
           </Section>
-          <Section id="volunteer" title={t('home.volunteer')}>
-            <VolunteerSection me={me.data} />
-          </Section>
+          {/* Managers don't go on duty (21 Dec): no volunteer section for them. */}
+          {me.data.role === 'MEMBER' ? (
+            <Section id="volunteer" title={t('home.volunteer')}>
+              <VolunteerSection me={me.data} />
+            </Section>
+          ) : null}
         </div>
       )}
     </Screen>

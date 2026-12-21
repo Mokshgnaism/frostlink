@@ -10,7 +10,13 @@ export function useIsDeliveryPartner(): boolean {
   const me = useMe();
   const status = me.data?.volunteer?.status;
   const role = me.data?.role;
-  return (status === 'APPROVED' || status === 'TRUSTED') && role !== 'MANAGER' && role !== 'ADMIN';
+  // 21 Dec: only volunteers a manager made delivery partners get Orders and order pop-ups.
+  return (
+    (status === 'APPROVED' || status === 'TRUSTED') &&
+    me.data?.volunteer?.deliveryPartner === true &&
+    role !== 'MANAGER' &&
+    role !== 'ADMIN'
+  );
 }
 
 export function isCurrentOrder(order: IncidentSummary): boolean {

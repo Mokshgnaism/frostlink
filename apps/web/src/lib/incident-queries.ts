@@ -5,10 +5,12 @@ import type {
   AcceptRequest,
   CheckInRequest,
   ConfirmRequest,
+  DeliveryContact,
   ExactLocation,
   FinishRequest,
   IncidentDetail,
   IncidentSummary,
+  LiveTracking,
   ManagerDecisionRequest,
   ManagerQueue,
   Page,
@@ -26,6 +28,8 @@ export const incidentKeys = {
   list: (view: IncidentListView) => ['incidents', view] as const,
   detail: (incidentId: string) => ['incident', incidentId] as const,
   location: (incidentId: string) => ['incident-location', incidentId] as const,
+  tracking: (incidentId: string) => ['incident-tracking', incidentId] as const,
+  contact: (incidentId: string) => ['incident-contact', incidentId] as const,
   queue: ['manager-queue'] as const,
 };
 
@@ -77,6 +81,8 @@ function useIncidentAction<V>(incidentId: string, path: string, body: (variables
 
 export const useAccept = (id: string) =>
   useIncidentAction<AcceptRequest>(id, 'accept', (request) => request);
+/** 21 Dec: say no to an offer; the next nearest volunteer is asked at once. */
+export const useDecline = (id: string) => useIncidentAction<undefined>(id, 'decline', () => ({}));
 export const useStart = (id: string) =>
   useIncidentAction<StartRequest>(id, 'start', (request) => request);
 export const useCheckIn = (id: string) =>
@@ -112,5 +118,40 @@ export function useManagerDecision(incidentId: string) {
       await client.invalidateQueries({ queryKey: incidentKeys.queue });
       await client.invalidateQueries({ queryKey: ['incidents'] });
     },
+  });
+}
+
+/** The partner's live position and the time left (21 Dec). Never kept after the page closes. */
+export function useLiveTracking(incidentId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: incidentKeys.tracking(incidentId),
+    queryFn: () => api.get<LiveTracking>(`/incidents/${encodeURIComponent(incidentId)}/tracking`),
+    enabled,
+    refetchInterval: 10_000,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+/** Names, the order and the masked number (21 Dec). */
+export function useDeliveryContact(incidentId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: incidentKeys.contact(incidentId),
+    queryFn: () => api.get<DeliveryContact>(`/incidents/${encodeURIComponent(incidentId)}/contact`),
+    enabled,
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
+/** Asks Exotel to ring this person, then connect them to the other side (21 Dec). */
+export function useMaskedCall(incidentId: string) {
+  return useMutation({
+    mutationFn: () =>
+      api.post<undefined>(
+        `/incidents/${encodeURIComponent(incidentId)}/call`,
+        {},
+        crypto.randomUUID(),
+      ),
   });
 }

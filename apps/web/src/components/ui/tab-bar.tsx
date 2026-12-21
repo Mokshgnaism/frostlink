@@ -47,9 +47,14 @@ function usePlaces() {
     { to: '/', label: t('nav.home'), icon: <HomeIcon />, end: true },
     { to: '/missions', label: t('nav.missions'), icon: <FireIcon /> },
     { to: '/incidents', label: t('nav.requests'), icon: <RequestsIcon /> },
-    { to: '/gifts', label: t('nav.gifts'), icon: <GiftIcon /> },
-    // Everyone's payments by month; delivery partners also see their balance (21 Dec).
-    { to: '/wallet', label: t('nav.wallet'), icon: <WalletIcon /> },
+    // Coins, gifts and the wallet are for helpers and delivery partners; managers earn none and
+    // never ask for a payout (21 Dec).
+    ...(isManager
+      ? []
+      : [
+          { to: '/gifts', label: t('nav.gifts'), icon: <GiftIcon /> },
+          { to: '/wallet', label: t('nav.wallet'), icon: <WalletIcon /> },
+        ]),
     // Delivery partners only: the orders offered to them (21 Dec).
     ...(partner ? [{ to: '/orders', label: t('nav.orders'), icon: <BagIcon /> }] : []),
   ];
@@ -67,7 +72,8 @@ function usePlaces() {
       ]
     : [];
   const profile: Place = { to: '/me', label: t('nav.me'), icon: <PersonIcon /> };
-  return { main, extra, me: profile };
+  // Managers neither go on duty nor ask for help from the sidebar (21 Dec).
+  return { main, extra, me: profile, isManager };
 }
 
 function BarTab({ place }: { place: Place }) {
@@ -106,13 +112,15 @@ export function TabBar() {
       <div className="mx-auto flex max-w-xl items-center gap-1 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         {nearby ? <BarTab place={nearby} /> : null}
         {missions ? <BarTab place={missions} /> : null}
-        <NavLink
-          to="/report"
-          aria-label={t('nav.help')}
-          className="lit mx-1 grid size-12 shrink-0 place-items-center rounded-full"
-        >
-          <PlusIcon size={24} />
-        </NavLink>
+        {places.isManager ? null : (
+          <NavLink
+            to="/report"
+            aria-label={t('nav.help')}
+            className="lit mx-1 grid size-12 shrink-0 place-items-center rounded-full"
+          >
+            <PlusIcon size={24} />
+          </NavLink>
+        )}
         {requests ? <BarTab place={requests} /> : null}
         <BarTab place={places.me} />
       </div>
@@ -219,22 +227,24 @@ function SideContent({ expanded, drawer }: { expanded: boolean; drawer: boolean 
             ))}
           </div>
         ) : null}
-        <NavLink
-          to="/report"
-          title={expanded ? undefined : t('nav.help')}
-          onClick={() => {
-            setDrawer(false);
-          }}
-          className={`lit mt-3 flex min-h-12 items-center gap-2 rounded-field font-bold ${
-            expanded ? 'px-3' : 'justify-center'
-          }`}
-        >
-          <PlusIcon />
-          {expanded ? <span className="truncate">{t('nav.help')}</span> : null}
-        </NavLink>
+        {places.isManager ? null : (
+          <NavLink
+            to="/report"
+            title={expanded ? undefined : t('nav.help')}
+            onClick={() => {
+              setDrawer(false);
+            }}
+            className={`lit mt-3 flex min-h-12 items-center gap-2 rounded-field font-bold ${
+              expanded ? 'px-3' : 'justify-center'
+            }`}
+          >
+            <PlusIcon />
+            {expanded ? <span className="truncate">{t('nav.help')}</span> : null}
+          </NavLink>
+        )}
       </div>
       <div className="mt-auto shrink-0 pt-2">
-        <DutyPill expanded={expanded} />
+        {places.isManager ? null : <DutyPill expanded={expanded} />}
         <SideLink
           place={{ to: '/settings', label: t('nav.settings'), icon: <GearIcon /> }}
           expanded={expanded}

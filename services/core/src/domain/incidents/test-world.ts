@@ -9,7 +9,13 @@ import {
   newUserRecord,
   type UserRecord,
 } from '@frostlink/backend';
-import type { CreateReportRequest, TimerTask } from '@frostlink/shared';
+import {
+  DUTY_CELL_PRECISION,
+  dutyCellKey,
+  geohashEncode,
+  type CreateReportRequest,
+  type TimerTask,
+} from '@frostlink/shared';
 import type { IncidentPorts, TimerScheduler } from './ports.ts';
 import { handleTimer } from './timers.ts';
 
@@ -121,8 +127,12 @@ export function addVolunteer(
     approvalExpiresAt: '2027-03-01T00:00:00.000Z',
     applicationAreaId: AREA_ID,
     travelKm: 10,
+    deliveryPartner: true,
     onDutyUntil: '2026-12-20T23:00:00.000Z',
-    dutyArea: AREA_ID,
+    // 21 Dec: on-duty volunteers are indexed by their duty base's cell, not by area.
+    dutyArea: dutyCellKey(
+      geohashEncode({ lat: CENTRE.lat + km * KM_LAT, lng: CENTRE.lng }, DUTY_CELL_PRECISION),
+    ),
     dutyBase: { lat: CENTRE.lat + km * KM_LAT, lng: CENTRE.lng },
     ...overrides,
   });

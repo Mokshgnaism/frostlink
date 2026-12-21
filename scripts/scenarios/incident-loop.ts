@@ -266,7 +266,7 @@ if (run('10')) {
   const waves = escalated.timeline.filter(
     (entry) => entry.type === 'OFFERS_SENT' || entry.type === 'SEARCH_FOUND_NOBODY',
   ).length;
-  check('three search waves ran (2, 5, 10 km)', waves === 3, escalated.timeline);
+  check('three search waves ran (10, 20, 30 km)', waves === 3, escalated.timeline);
   const queue = await manager1.get<ManagerQueue>('/manager/queue');
   check(
     'it is in the manager queue as ESCALATED',

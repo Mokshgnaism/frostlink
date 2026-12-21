@@ -10,6 +10,11 @@ import type { UserRecord } from '../users/user-record.ts';
 export interface VolunteerPool {
   /** Volunteers whose duty in this area has not ended yet. */
   onDutyIn(areaId: AreaId, now: Date): Promise<UserRecord[]>;
+  /**
+   * Volunteers on duty in any of these duty cells (21 Dec: matching works anywhere). The
+   * index key is the same `dutyArea` attribute, now holding a cell key such as `CELL#tuv3`.
+   */
+  onDutyInCells(cellKeys: readonly string[], now: Date): Promise<UserRecord[]>;
 }
 
 export class DynamoVolunteerPool implements VolunteerPool {
@@ -40,6 +45,11 @@ export class DynamoVolunteerPool implements VolunteerPool {
     } while (startKey);
     return users;
   }
+
+  async onDutyInCells(cellKeys: readonly string[], now: Date): Promise<UserRecord[]> {
+    const lists = await Promise.all(cellKeys.map((key) => this.onDutyIn(key, now)));
+    return lists.flat();
+  }
 }
 
 /** In-memory pool over an InMemoryUserStore, for tests. */
@@ -57,5 +67,10 @@ export class InMemoryVolunteerPool implements VolunteerPool {
         )
         .map((user) => structuredClone(user)),
     );
+  }
+
+  async onDutyInCells(cellKeys: readonly string[], now: Date): Promise<UserRecord[]> {
+    const lists = await Promise.all(cellKeys.map((key) => this.onDutyIn(key, now)));
+    return lists.flat();
   }
 }

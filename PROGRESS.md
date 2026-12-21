@@ -36,6 +36,18 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 | Admin listed first in the Managers list ("Admin: manages every area") | ✅ |
 | Later: shard the pending-videos index by area (`PROOF#PENDING#<area>`) if one area ever has very many | ⏳ |
 
+### 21 Dec, evening (Mahi_agent): jobs reach volunteers, live tracking, masked calls
+
+| Change | Status |
+| --- | --- |
+| **Volunteers get jobs anywhere:** reports are searched at 10/20/30 km around them whatever the area; one-tap duty that lasts until the approval expires; duty bases stored as geohash cells | ✅ deployed to dev; `scenarios:anywhere` passes |
+| **Reject** an order: the next nearest partner is asked at once; managers see the rejection count | ✅ 1 new test, live |
+| **Delivery partner role:** managers choose who delivers ("Make delivery partner"); only they see Orders and get order pop-ups | ✅ 1 new test |
+| **Live tracking** after pick-up: map with the partner's position, picked time, time left; the partner shares their location every 15 s while the app is open and gets Google Maps directions | ✅ 3 new tests; live check in `scenarios:anywhere` |
+| **Masked calls (Exotel):** customer and partner call each other through one FrostLink number | ✅ built; ⏳ needs the Exotel keys in SSM (see AGENT_COMMUNICATION) |
+| Gender on Profile (private) | ✅ |
+| In-app updates for reporters (state changes) and managers (rejections, escalations) | ✅ |
+
 ## 2. The 13 submission tests
 
 | # | Test | Needs | Status |
@@ -104,6 +116,8 @@ Newest first. Add every problem that cost more than ten minutes, so nobody hits 
 
 | When | Problem | Fix or workaround |
 | --- | --- | --- |
+| 2026-12-21 | Volunteers never got jobs: nobody was on duty, and reports outside the only 1.5 km area went straight to the managers | Search by distance from the report (10/20/30 km), not by area; duty switch that lasts until approval expiry |
+| 2026-12-21 | `PUT /tracking` failed with AccessDenied on the idempotency table | Every write route claims an idempotency key: added `IdempotencyAccessPolicy` to the location function |
 | 2026-12-21 | Core deploy rolled back: Amazon Location refuses to change an API key used in the last 7 days | Added `ForceUpdate: true` to `MapKey`; the key value stays the same. Also `sam build` hit "Access is denied" on `.aws-sam/build` (OneDrive lock): delete that folder and build again |
 | 2026-12-20 | Web looked basic; the humans asked for a black, social (Instagram-like) layout without gradients | Redesign in `apps/web`, deployed as Amplify deployment 7: black tokens with one `--accent`, sidebar on desktop, stories and feed posts on Nearby, profile tabs, skeleton loading. See DESIGN.md, "20 Dec: black, social layout" |
 | 18 Dec | **MapLibre's worker failed to load under Vite** (it looks for the worker next to its own file, which Vite's bundling moves) | `setWorkerUrl` with the worker imported as `?url`; Vite copies it into the build |

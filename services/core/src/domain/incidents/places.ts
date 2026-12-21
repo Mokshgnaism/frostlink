@@ -10,6 +10,7 @@ import {
   CHECK_IN_REPLY_MINUTES,
   DomainError,
   SEARCHING_STATES,
+  SEARCH_WAVES_KM,
   START_DEADLINE_MINUTES,
   newUlid,
   scaledMs,
@@ -22,6 +23,7 @@ import {
   type TimerTask,
 } from '@frostlink/shared';
 import type { IncidentPorts } from './ports.ts';
+import { nearestVolunteers } from './search.ts';
 import {
   addMs,
   findPlace,
@@ -170,6 +172,68 @@ export async function acceptPlace(
     return [startDeadline(ports, place)];
   });
   await scheduleAll(ports, timers);
+}
+
+// ------------------------------------------------------------------ decline (21 Dec)
+
+/**
+ * POST /incidents/{id}/decline: the volunteer says no to an offer. They are never asked about
+ * it again, and in the same transaction the next nearest eligible volunteer within that offer's
+ * radius is asked, so the search never waits for the next wave. A volunteer who already took a
+ * place gives it back with release instead. Declining twice changes nothing.
+ */
+export async function declineOffer(
+  ports: IncidentPorts,
+  user: UserRecord,
+  incidentId: string,
+  now: Date,
+): Promise<void> {
+  await retryOnConflict(async () => {
+    const aggregate = await load(ports, incidentId);
+    const { incident } = aggregate;
+    const offer = aggregate.offers.find((candidate) => candidate.userId === user.userId);
+    if (offer?.outcome === 'DECLINED') return;
+    if (offer?.outcome !== 'PENDING') {
+      throw new DomainError('NOT_OFFERED', 'This incident was not offered to you');
+    }
+    const excluded = [...new Set([...incident.excluded, user.userId])];
+    const next = {
+      ...incident,
+      excluded,
+      declinedCount: (incident.declinedCount ?? 0) + 1,
+      updatedAt: now.toISOString(),
+    };
+    // Ask one more volunteer in the declined offer's place (never the decliner: excluded).
+    const searching =
+      SEARCHING_STATES.includes(incident.state) && incident.placesTaken < incident.placesTotal;
+    const waveKm: number = SEARCH_WAVES_KM[offer.wave - 1] ?? SEARCH_WAVES_KM[2];
+    const replacement = searching
+      ? await nearestVolunteers(ports, { ...aggregate, incident: next }, waveKm, now, 1)
+      : [];
+    await ports.incidents.apply({
+      expected: { state: incident.state, version: incident.version },
+      next,
+      offers: [
+        { ...offer, outcome: 'DECLINED' },
+        ...replacement.map(({ userId, distanceM }) => ({
+          incidentId,
+          userId,
+          episode: incident.searchEpisode,
+          wave: offer.wave,
+          sentAt: now.toISOString(),
+          outcome: 'PENDING' as const,
+          distanceM,
+        })),
+      ],
+      event: newEvent(incident, now, {
+        type: 'OFFER_DECLINED',
+        to: incident.state,
+        reason: 'VOLUNTEER_ACTION',
+        actorRole: 'VOLUNTEER',
+        actorId: user.userId,
+      }),
+    });
+  });
 }
 
 // ------------------------------------------------------------------ start and check in

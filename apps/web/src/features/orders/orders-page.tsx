@@ -10,11 +10,12 @@ import { ChevronIcon, WarningIcon } from '../../components/ui/icons.tsx';
 import { Notice, Screen } from '../../components/ui/screen.tsx';
 import { ListSkeleton } from '../../components/ui/skeleton.tsx';
 import { errorKey } from '../../lib/api.ts';
-import { useAccept } from '../../lib/incident-queries.ts';
+import { useAccept, useDecline } from '../../lib/incident-queries.ts';
 import { useOrders } from '../../lib/orders.ts';
 import { useMe } from '../../lib/queries.ts';
 import { formatTime } from '../../lib/time.ts';
 import { IncidentStateBadge } from '../incidents/incident-page.tsx';
+import { DutyCard } from '../volunteer/duty-status.tsx';
 
 function OrderDetails({ order }: { order: IncidentSummary }) {
   const { t } = useTranslation();
@@ -38,25 +39,38 @@ function OrderDetails({ order }: { order: IncidentSummary }) {
 function CurrentOrder({ order }: { order: IncidentSummary }) {
   const { t } = useTranslation();
   const accept = useAccept(order.incidentId);
+  const decline = useDecline(order.incidentId);
+  const busy = accept.isPending || decline.isPending;
+  const error = accept.error ?? decline.error;
   return (
     <li className="px-4 py-3">
       <div className="flex min-h-12 items-center gap-3">
         <TypeSign type={order.type} size="sm" />
         <OrderDetails order={order} />
-        <Button
-          variant="lit"
-          disabled={accept.isPending}
-          onClick={() => {
-            accept.mutate({});
-          }}
-        >
-          {accept.isPending ? t('orders.picking') : t('orders.pickUp')}
-        </Button>
+        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          <Button
+            disabled={busy}
+            onClick={() => {
+              decline.mutate(undefined);
+            }}
+          >
+            {t('orders.reject')}
+          </Button>
+          <Button
+            variant="lit"
+            disabled={busy}
+            onClick={() => {
+              accept.mutate({});
+            }}
+          >
+            {accept.isPending ? t('orders.picking') : t('orders.pickUp')}
+          </Button>
+        </div>
       </div>
-      {accept.error ? (
+      {error ? (
         <p role="alert" className="mt-2 text-sm font-semibold text-ember">
           <WarningIcon size={16} className="mr-1 inline" />
-          {t(errorKey(accept.error))}
+          {t(errorKey(error))}
         </p>
       ) : null}
     </li>
@@ -99,6 +113,7 @@ export function OrdersPage() {
 
   return (
     <Screen tabs back="/" title={t('orders.title')}>
+      <DutyCard />
       {query.isPending ? (
         <ListSkeleton />
       ) : query.error ? (

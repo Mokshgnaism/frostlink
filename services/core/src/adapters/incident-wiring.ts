@@ -4,6 +4,7 @@
 // SecureLocations and AccessLog table names are only set (in template.yaml) on the functions
 // allowed to touch them: reports (write the point), location (read it, write the log). IAM is the
 // real fence (design §7); a missing name here makes any other function fail closed.
+import type { TrackingPorts } from '../domain/incidents/tracking.ts';
 import { DynamoIncidentStore, DynamoVolunteerPool } from '@frostlink/backend';
 import type { LocationPorts } from '../domain/incidents/location.ts';
 import type { ManagerPorts } from '../domain/incidents/manager.ts';
@@ -45,3 +46,6 @@ export const locationPorts: LocationPorts = {
   locations: incidentStore,
   accessLog: incidentStore,
 };
+
+/** Live tracking (21 Dec) lives in the location function too: it needs the destination. */
+export const trackingPorts: TrackingPorts = { ...locationPorts, live: incidentStore };
