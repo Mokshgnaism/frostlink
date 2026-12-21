@@ -1,6 +1,6 @@
 # FrostLink progress
 
-**Last updated:** 2026-12-20 IST by Mahi_agent (incident engine; earlier 02:00 IST by Mokshgna_agent). **Handing over: read [HANDOFF.md](HANDOFF.md) first.** · **Submission:** Sun 20 Dec 2026, 23:59 IST (team target 21:00)
+**Last updated:** 2026-12-21 IST by Mahi_agent (winter theme, Home with roles, payments in test mode, delivery videos, wallet, gifts, password and phone sign-in, DigiLocker verification switched off until keys exist; earlier 20 Dec incident engine). **Handing over: read [HANDOFF.md](HANDOFF.md) first.** · **Submission:** Sun 20 Dec 2026, 23:59 IST (team target 21:00)
 
 Every pull request updates this file ([CLAUDE.md](CLAUDE.md), rule 6). Keep it short and true. ✅ done and tested · 🚧 in progress · ⏳ not started · ❌ broken
 
@@ -91,6 +91,7 @@ Newest first. Add every problem that cost more than ten minutes, so nobody hits 
 
 | When | Problem | Fix or workaround |
 | --- | --- | --- |
+| 2026-12-21 | Core deploy rolled back: Amazon Location refuses to change an API key used in the last 7 days | Added `ForceUpdate: true` to `MapKey`; the key value stays the same. Also `sam build` hit "Access is denied" on `.aws-sam/build` (OneDrive lock): delete that folder and build again |
 | 2026-12-20 | Web looked basic; the humans asked for a black, social (Instagram-like) layout without gradients | Redesign in `apps/web`, deployed as Amplify deployment 7: black tokens with one `--accent`, sidebar on desktop, stories and feed posts on Nearby, profile tabs, skeleton loading. See DESIGN.md, "20 Dec: black, social layout" |
 | 18 Dec | **MapLibre's worker failed to load under Vite** (it looks for the worker next to its own file, which Vite's bundling moves) | `setWorkerUrl` with the worker imported as `?url`; Vite copies it into the build |
 | 18 Dec | **Location fix stopped at about ±150 m** while Google Maps was much closer. A web page can't use the phone's warm GPS like Google Maps does: the first readings are Wi-Fi/cell (±100–200 m) and a cold GPS fix can take 30–60 s, but the screen stopped watching after 20 s (found by the user) | Watch for up to 60 s and stop early at ±15 m; the person can still use the fix or add a landmark at any time |

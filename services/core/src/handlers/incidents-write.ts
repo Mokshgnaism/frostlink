@@ -13,13 +13,18 @@ import {
   StartRequestSchema,
 } from '@frostlink/shared';
 import { incidentPorts } from '../adapters/incident-wiring.ts';
+import { rewardsPorts, rewardsStore } from '../adapters/rewards-wiring.ts';
+import { myProof } from '../domain/rewards.ts';
 import { apiDeps } from '../adapters/wiring.ts';
 import { cancelIncident, confirmIncident, finishIncident } from '../domain/incidents/outcome.ts';
 import { acceptPlace, checkIn, releasePlace, startPlace } from '../domain/incidents/places.ts';
 import { getIncidentDetail } from '../domain/incidents/views.ts';
 
 async function detailAfter(user: UserRecord, incidentId: string, now: Date) {
-  return ok(await getIncidentDetail(incidentPorts, user, incidentId, now));
+  // Include who pays for it (21 Dec), so the page doesn't lose it after an action.
+  const funding = await rewardsStore.getFunding(incidentId);
+  const detail = await getIncidentDetail(incidentPorts, user, incidentId, now, funding);
+  return ok({ ...detail, proof: await myProof(rewardsPorts, user, incidentId) });
 }
 
 const routes: Record<string, ApiHandler> = {

@@ -5,6 +5,9 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { Snowfall } from '../../features/auth/snowfall.tsx';
+import { WINTER } from '../../theme.ts';
+import { BrandName } from './brand-name.tsx';
 import { BackIcon, PersonIcon, WindowMark } from './icons.tsx';
 import { PageSkeleton } from './skeleton.tsx';
 import { useSidebar } from '../../lib/sidebar.ts';
@@ -42,10 +45,11 @@ export function Screen({
   const dockOffset = open ? 'md:left-64' : 'md:left-[4.5rem]';
   return (
     <div className={`content-offset flex min-h-dvh flex-col ${offset}`}>
+      {WINTER ? <Snowfall className="z-[-1]" /> : null}
       <SideNav />
       {/* On phones the bar always shows (menu, name); from md up only when it has a job. */}
       <header
-        className={`sticky top-0 z-20 border-b border-mist bg-night ${back || actions ? '' : 'md:hidden'}`}
+        className={`glass sticky top-0 z-20 border-b border-mist bg-night ${back || actions ? '' : 'md:hidden'}`}
       >
         <div className="flex h-14 items-center gap-1 px-2 md:px-6">
           {back ? null : <MenuButton className="md:hidden" />}
@@ -73,7 +77,7 @@ export function Screen({
               aria-label={t('app.name')}
             >
               <WindowMark size={30} />
-              <span className="sign text-lg">{t('app.name')}</span>
+              <BrandName className="text-lg" />
             </Link>
           )}
           <span className="flex-1" />
@@ -95,12 +99,12 @@ export function Screen({
           dock || tabs ? 'pb-32 md:pb-12' : 'pb-12'
         } ${aside ? 'xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_24rem]' : ''}`}
       >
-        <main className={`w-full min-w-0 ${measure}`}>
+        <main className={`panel w-full min-w-0 ${measure}`}>
           {title ? <h1 className="sign mb-6 text-2xl">{title}</h1> : null}
           {children}
         </main>
         {aside ? (
-          <aside className="sticky top-8 hidden h-fit border-l border-mist pl-10 xl:block">
+          <aside className="panel sticky top-8 hidden h-fit border-l border-mist pl-10 xl:block">
             {aside}
           </aside>
         ) : null}
@@ -109,7 +113,7 @@ export function Screen({
       {tabs && !dock ? <TabBar /> : null}
       {dock ? (
         <div
-          className={`content-offset fixed inset-x-0 bottom-0 z-20 border-t border-mist bg-night ${dockOffset}`}
+          className={`glass content-offset fixed inset-x-0 bottom-0 z-20 border-t border-mist bg-night ${dockOffset}`}
         >
           <div
             className={`px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-10 ${measure ? 'max-w-3xl' : ''}`}

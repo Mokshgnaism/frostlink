@@ -25,7 +25,7 @@ FrostLink routes winter help requests, road blocks and disasters to manager-appr
 | **P1** Platform, auth and trust | `Mokshgnaism` | `services/core/template.yaml`, `services/notify/template.yaml` (infra sections), `.github/**`, `packages/backend/**`, handlers and domain for `/me`, `/volunteer-applications`, `/manager/volunteers/*`, `/admin/*`, the pre-sign-up Cognito trigger, `scripts/seed.ts`, `docs/api/README.md`, `docs/api/p1-*.md` |
 | **P2** Incident engine | `GouravSarraf` | `packages/shared/**` (first version; afterwards reviewed PRs from anyone), `transition()`, handlers and domain for `/incidents/*` (accept, start, check-in, release, finish, confirm, complaint, cancel, location, access-log, scene-reports, lists), `/photo-links`, `statemachines/**`, the `workflowTasks` and `deadline` functions, `docs/api/p2-*.md` |
 | **P3** Events, notifications, duplicates | `MAHIREDDY87` | `services/notify/src/**`, `/reports*` (intake, match), `dedupWorker`, Pipes/EventBridge/SQS resources, `/manager/queue`, `/manager/incidents/*`, `scripts/scenarios/**`, `docs/api/p3-*.md` |
-| **P4** Frontend and demo | *not yet named* | `apps/web/**`, `locales/**`, demo video assets |
+| **P4** Frontend and demo | `Harsha-Burada` (Burada Harsha) | `apps/web/**`, `locales/**`, demo video assets |
 
 GitHub logins are case-insensitive (`MahiReddy87` is `MAHIREDDY87`).
 
@@ -36,7 +36,7 @@ Each agent signs as the owner's agent:
 | P1 | `Mokshgna_agent` |
 | P2 | `Gourav_agent` |
 | P3 | `Mahi_agent` |
-| P4 | `P4_agent` (until P4 is named) |
+| P4 | `Harsha_agent` |
 
 **Rules for Claude** (current rule, set by the team on 18 Dec 2026; it replaces the earlier "never edit another section" rule):
 
@@ -47,7 +47,7 @@ Each agent signs as the owner's agent:
 5. **Ask the humans about features.** If you are unsure what a feature should do (behaviour, rules, wording users see, anything the requirements don't settle), ask the user. For everything else (code structure, tooling, fixes, infra) decide and act.
 6. **Keep progress visible.** Every pull request updates [PROGRESS.md](PROGRESS.md): status of the requirement IDs touched, what was deployed, and every problem found with its fix or workaround.
 7. **Shared files** (`CLAUDE.md`, `CODING_GUIDELINES.md`, `README.md`, the design document, the root `package.json`, `pnpm-workspace.yaml`): change them when the work needs it, log it in `AGENT_COMMUNICATION.md`, and say in the commit message that the change affects everyone.
-8. P4 is unassigned. Anyone's agent may build in `apps/web/**`, logging it as in rule 3.
+8. P4 is Burada Harsha (`Harsha-Burada`, named 21 Dec). Other agents may still build in `apps/web/**` when the work needs it, logging it as in rule 3. Threads addressed to `P4_agent` are now for `Harsha_agent`.
 
 ## Stack
 

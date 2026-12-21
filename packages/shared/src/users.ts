@@ -1,5 +1,6 @@
 // Users, volunteers, approvals, managers and areas (P1; docs/api/p1-platform-auth.md).
 import { z } from 'zod';
+import type { IdentityView } from './identity.ts';
 import {
   AreaIdSchema,
   LatLngSchema,
@@ -78,6 +79,43 @@ const areaIdList = z
   .refine((list) => new Set(list).size === list.length, 'Areas must not repeat');
 
 /** PUT /me (VOL-1, VOL-2). Every field is optional. */
+/**
+ * The user pool's password policy (services/core/template.yaml): 12+ characters with a small
+ * letter, a capital letter and a number. The web form checks the same rule.
+ */
+export const PasswordSchema = z
+  .string()
+  .min(12)
+  .max(256)
+  .regex(/[a-z]/, 'Needs a small letter')
+  .regex(/[A-Z]/, 'Needs a capital letter')
+  .regex(/[0-9]/, 'Needs a number');
+
+/** A phone number in international form, e.g. +919876543210 (sign-up and log-in, 21 Dec). */
+export const PhoneSchema = z.string().regex(/^\+[1-9]\d{7,14}$/, 'Use the form +919876543210');
+
+/** POST /auth/lookup (public, 21 Dec): which account a phone number logs in to. */
+export const AccountLookupRequestSchema = z.object({ phone: PhoneSchema }).strict();
+export type AccountLookupRequest = z.infer<typeof AccountLookupRequestSchema>;
+export interface AccountLookup {
+  /**
+   * The Cognito username to log in with. An unknown number gets a made-up one that looks the
+   * same, so this endpoint never tells anyone which numbers have accounts.
+   */
+  username: string;
+}
+
+/** FrostLink's own sign-in code (Forgot password): 6 digits, 3 tries, within 5 minutes. */
+export const LOGIN_CODE_DIGITS = 6;
+export const LOGIN_CODE_TRIES = 3;
+
+/** PUT /me/phone (21 Dec): change the phone number used to log in. */
+export const SetPhoneRequestSchema = z.object({ phone: PhoneSchema }).strict();
+
+/** PUT /me/password (added 21 Dec): set a password after signing in with the email code. */
+export const SetPasswordRequestSchema = z.object({ password: PasswordSchema }).strict();
+export type SetPasswordRequest = z.infer<typeof SetPasswordRequestSchema>;
+
 export const UpdateMeRequestSchema = z
   .object({
     displayName: z.string().trim().min(1).max(40).optional(),
@@ -90,6 +128,18 @@ export const UpdateMeRequestSchema = z
       .optional(),
     /** Opt in to alerts near home with a point, or send null to delete it (HOM-1). */
     home: LatLngSchema.nullable().optional(),
+    /** Profile (21 Dec): full name, the two addresses (null clears one), and a profile photo
+     * uploaded through POST /photo-links. Addresses are never shown to anyone else. */
+    fullName: z.string().trim().min(2).max(80).optional(),
+    permanentAddress: z.string().trim().max(300).nullable().optional(),
+    currentAddress: z.string().trim().max(300).nullable().optional(),
+    photoKey: z.string().min(1).max(300).optional(),
+    /** ISO 3166 country the person lives in, e.g. IN (21 Dec); null clears it. */
+    country: z
+      .string()
+      .regex(/^[A-Z]{2}$/)
+      .nullable()
+      .optional(),
     duty: z
       .discriminatedUnion('onDuty', [
         z.object({ onDuty: z.literal(true), base: LatLngSchema }).strict(),
@@ -198,6 +248,14 @@ export interface Me {
   email: string;
   displayName: string | null;
   photoUrl: string | null;
+  /** Profile (21 Dec). Only ever shown to the person themselves. */
+  fullName: string | null;
+  permanentAddress: string | null;
+  currentAddress: string | null;
+  country: string | null;
+  /** Verified with a government ID through DigiLocker (21 Dec). */
+  verified: boolean;
+  identity: IdentityView;
   role: Role;
   managerOf: AreaId[];
   managerGroup: string | null;

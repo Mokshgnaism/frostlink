@@ -4,10 +4,12 @@ import { z } from 'zod';
 import {
   AreaIdSchema,
   IsoDateTimeSchema,
+  LatLngSchema,
   ReasonSchema,
   UlidSchema,
   type AreaId,
   type IsoDateTime,
+  type LatLng,
   type PersonRef,
   type Ulid,
 } from './common.ts';
@@ -53,8 +55,13 @@ export const CreateMissionRequestSchema = z
     title: titleSchema,
     goal: z.number().int().min(1).max(MAX_MISSION_GOAL),
     startsAt: IsoDateTimeSchema,
-    /** A public landmark, never coordinates (SAF-3 stays simple: missions hold no location). */
+    /** A public landmark people can find. */
     placeName: placeNameSchema,
+    /**
+     * Optional map point of that public place, so Home can say "1.2 km away" (added 21 Dec).
+     * Stored rounded to about 100 m. It is a venue, never a person's location (SAF-3).
+     */
+    point: LatLngSchema.optional(),
     roles: z
       .array(MissionRoleInputSchema)
       .min(1)
@@ -109,6 +116,8 @@ export interface MissionSummary {
   goal: number;
   startsAt: IsoDateTime;
   placeName: string;
+  /** The venue, rounded to about 100 m; null for missions hosted before 21 Dec. */
+  point: LatLng | null;
   state: MissionState;
   host: PersonRef;
   pledged: number;

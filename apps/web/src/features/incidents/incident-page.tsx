@@ -35,6 +35,9 @@ import {
 } from '../../lib/incident-queries.ts';
 import { useMe } from '../../lib/queries.ts';
 import { formatTime } from '../../lib/time.ts';
+import { FundingPanel } from './funding-panel.tsx';
+import { ProofPanel } from './proof-panel.tsx';
+import { StarRating } from './star-rating.tsx';
 
 const STATE_TONES: Record<IncidentState, Tone> = {
   OPEN: 'waiting',
@@ -244,6 +247,7 @@ function ConfirmPanel({ incident }: { incident: IncidentDetail }) {
   const { t } = useTranslation();
   const toast = useToast();
   const confirm = useConfirm(incident.incidentId);
+  const [rating, setRating] = useState<number | null>(null);
   const outcome = incident.outcome;
   return (
     <Panel title={t(incident.type === 'HELP' ? 'incident.confirmTitle' : 'incident.verifyTitle')}>
@@ -251,13 +255,16 @@ function ConfirmPanel({ incident }: { incident: IncidentDetail }) {
         <p>{t('incident.deliveredCount', { count: outcome.quantityDelivered })}</p>
       ) : null}
       {outcome?.hazardState ? <p>{t(`hazardState.${outcome.hazardState}`)}</p> : null}
+      {incident.type === 'HELP' && incident.places.length > 0 ? (
+        <StarRating value={rating} onChange={setRating} />
+      ) : null}
       <div className="flex flex-wrap gap-3">
         <Button
           variant="lit"
           disabled={confirm.isPending}
           onClick={() => {
             confirm.mutate(
-              { received: true },
+              { received: true, ...(rating !== null ? { rating } : {}) },
               {
                 onSuccess: () => {
                   toast(t('incident.confirmed'));
@@ -607,6 +614,8 @@ export function IncidentPage() {
       {can('START') ? <StartPanel incident={incident} /> : null}
       {can('CHECK_IN') ? <CheckInPanel incident={incident} /> : null}
       {can('FINISH') ? <FinishPanel incident={incident} /> : null}
+      <FundingPanel incident={incident} />
+      <ProofPanel incident={incident} />
       {can('CONFIRM') ? <ConfirmPanel incident={incident} /> : null}
       {can('VIEW_LOCATION') ? <LocationPanel incident={incident} /> : null}
 

@@ -17,6 +17,8 @@ export const TIMER_HANDLERS: Readonly<Record<TimerKind, TimerHandler>> = {
   CHECK_IN_EXPIRE: expireSilentPlace,
   NEED_BY: escalateAtNeedBy,
   CONFIRM_TIMEOUT: resolveUnconfirmed,
+  // Handled by the rewards domain (handlers/incident-timers.ts routes it there first).
+  PROOF_AUTO_APPROVE: () => Promise.resolve(),
 };
 
 /** Runs the timer's handler. */

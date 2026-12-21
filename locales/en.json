@@ -17,14 +17,9 @@
     "title": "Sign in",
     "streetLabel": "A street at night. Windows light up one by one, like volunteers coming on duty.",
     "emailLabel": "Email",
-    "emailHint": "We'll send an 8-digit code. New and returning people use the same code.",
-    "sendCode": "Send code",
     "sending": "Sending code",
     "codeTitle": "Enter the code",
-    "codeSentTo": "If {{email}} can sign in, a code is on its way. It works once, for 5 minutes.",
-    "codeLabel": "8-digit code",
     "digitLabel": "Digit {{n}} of 8",
-    "verify": "Sign in",
     "verifying": "Checking code",
     "resendIn": "Send a new code in {{seconds}} s",
     "resend": "Send a new code",
@@ -35,8 +30,59 @@
       "expired": "This code has expired or was already used. Send a new code.",
       "tooMany": "Too many tries. Wait a minute, then send a new code.",
       "network": "Couldn't reach the server. Check your connection and try again.",
-      "generic": "Sign-in didn't work. Send a new code and try again."
-    }
+      "generic": "Sign-in didn't work. Send a new code and try again.",
+      "wrongPassword": "Email or password is wrong.",
+      "exists": "This email already has an account. Log in, or use Forgot password.",
+      "weakPassword": "Use at least 12 characters, with a capital letter, a small letter and a number.",
+      "mismatch": "The passwords don’t match.",
+      "notConfirmed": "Verify your email first: enter the 6-digit code we sent.",
+      "passwordMissing": "Enter your password.",
+      "nameMissing": "Enter your name.",
+      "codeMissing": "Enter the 6-digit code from the email.",
+      "identifier": "Enter your email (name@college.ac.in) or phone number (98765 43210).",
+      "phoneInvalid": "Enter a valid phone number for the chosen country.",
+      "phoneTaken": "This phone number already has an account. Log in, or use another number.",
+      "wrongCodeTryAgain": "That code doesn’t match. Check the email and try again.",
+      "verifyWithEmail": "Your account isn’t verified yet. Log in with your email once to get the code."
+    },
+    "logInTab": "Log in",
+    "signUpTab": "Create account",
+    "passwordLabel": "Password",
+    "password2Label": "Re-enter password",
+    "newPasswordLabel": "New password",
+    "passwordHint": "At least 12 characters, with a capital letter, a small letter and a number.",
+    "nameLabel": "Full name",
+    "logIn": "Log in",
+    "loggingIn": "Logging in",
+    "createAccount": "Create account",
+    "creating": "Creating account",
+    "forgot": "Forgot password?",
+    "verifyTitle": "Check your email",
+    "verifySentTo": "We sent a 6-digit code to {{email}}. Enter it to turn on your account.",
+    "verifyFirst": "Your account is not verified yet. We sent a new 6-digit code to your email.",
+    "verifiedLogIn": "Email verified. Log in with your password.",
+    "code6Label": "6-digit code",
+    "verifyEmail": "Verify email",
+    "forgotTitle": "Forgot password",
+    "forgotBody": "Enter your account email or phone number. We will send a 6-digit code (OTP) to the email on your account.",
+    "saving": "Saving",
+    "backToLogIn": "Back to log in",
+    "sendOtp": "Send OTP",
+    "verifyOtp": "Verify OTP",
+    "chooseTitle": "You are signed in",
+    "chooseBody": "Do you want to update your password now, or later?",
+    "updateNow": "Update password now",
+    "updateLater": "Later",
+    "newPasswordTitle": "Set a new password",
+    "savePasswordContinue": "Save password",
+    "identifierLabel": "Email or phone number",
+    "phoneLabel": "Phone number",
+    "codeSentToAccount": "If this account exists, a 6-digit code is on its way to its email. It works once, for 5 minutes.",
+    "namePlaceholder": "Enter your full name",
+    "phonePlaceholder": "Enter your phone number",
+    "countryCode": "Country code: {{country}} +{{dial}}. Change",
+    "countrySearch": "Search country or code",
+    "countryNone": "No country matches"
   },
   "home": {
     "prompt": "What's happening?",
@@ -48,7 +94,24 @@
     "volunteer": "Volunteering",
     "manage": "Managing",
     "reviewVolunteers": "Volunteers in your areas",
-    "managers": "Managers and areas"
+    "managers": "Managers and areas",
+    "whereTitle": "Where are you?",
+    "whereBody": "So Home can show help and requests near you.",
+    "useLocation": "Use my current location",
+    "locating": "Finding you",
+    "locationOff": "Location is off for this site. Type a place instead, or allow location in your browser settings.",
+    "typeLabel": "Place or landmark",
+    "typePlaceholder": "e.g. Hostel gate, Dhanbad station",
+    "typedTooShort": "Type at least 2 letters.",
+    "saveTyped": "Save place",
+    "wherePrivacy": "Kept on this phone only, rounded to about 100 m.",
+    "nearArea": "Near {{area}}",
+    "outsideAreas": "Outside FrostLink areas for now",
+    "youAre": "You are at:",
+    "change": "Change",
+    "giveTitle": "What can you give today?",
+    "accuracy": "±{{metres}} m",
+    "roughLocation": "Your browser’s location is rough (about {{km}} km). If the place is wrong, tap Change and type a landmark."
   },
   "reportType": {
     "HELP": "Someone needs help",
@@ -213,16 +276,58 @@
     },
     "changeHome": "Move my home here",
     "accountTitle": "Signed in",
-    "manageMissions": "Host and review missions"
+    "manageMissions": "Host and review missions",
+    "locationTitle": "Your location",
+    "locationBody": "Used to show how far missions are from you. Kept on this phone only."
   },
   "profile": {
     "reports": "reports",
     "open": "open now",
-    "jobsDone": "jobs done",
+    "jobsDone": "helps done",
     "activity": "Activity",
     "settings": "Settings",
     "noReportsTitle": "Nothing reported yet",
-    "noReportsBody": "When you ask for help or report a road block, it shows up here so you can follow it."
+    "noReportsBody": "When you ask for help or report a road block, it shows up here so you can follow it.",
+    "photoAlt": "Your profile photo",
+    "changePhoto": "Change photo",
+    "photoUploading": "Uploading photo",
+    "photoSaved": "Photo saved",
+    "photoFailed": "The photo could not be uploaded. Try a different picture.",
+    "verified": "Verified",
+    "unverified": "Unverified",
+    "detailsTitle": "Your details",
+    "fullName": "Full name",
+    "country": "Country",
+    "phone": "Phone number",
+    "email": "Email",
+    "permanentAddress": "Permanent address",
+    "currentAddress": "Current address",
+    "privateNote": "Only you can see these details.",
+    "notGiven": "Not given",
+    "nameTooShort": "Enter your full name.",
+    "save": "Save details",
+    "saved": "Details saved",
+    "paymentsTitle": "Payments",
+    "paymentsBody": "Choose a year to see each month.",
+    "allYears": "All years",
+    "yearTotal": "Total for {{year}}",
+    "earned": "Earned {{amount}}",
+    "spent": "Spent {{amount}}",
+    "coins_one": "{{count}} coin",
+    "coins_other": "{{count}} coins",
+    "reportsTitle": "Your reports",
+    "locationSet": "Location set",
+    "noLocation": "No location set",
+    "emailPlaceholder": "Enter your email",
+    "changeEmail": "Change email",
+    "emailCodeSent": "We sent a 6-digit code to {{email}}. Enter it to change your email. Until then you sign in with your old email.",
+    "confirmEmail": "Confirm new email",
+    "emailChanged": "Email changed. Use it to sign in from now on.",
+    "emailSame": "That is already your email.",
+    "emailTaken": "Another account already uses this email.",
+    "emailFailed": "The email could not be changed. Try again.",
+    "countryPlaceholder": "Choose your country",
+    "addressPlaceholder": "House, street, town, PIN code"
   },
   "volunteer": {
     "notApplied": "Apply to help",
@@ -254,7 +359,9 @@
     "preferencesSaved": "Preferences saved",
     "approvedFor": "Approved for",
     "jobs_one": "{{count}} confirmed job",
-    "jobs_other": "{{count}} confirmed jobs"
+    "jobs_other": "{{count}} confirmed jobs",
+    "offDutyTitle": "You are off duty",
+    "offDutyBody": "Help requests only reach volunteers who are on duty nearby. Go on duty to start getting them."
   },
   "jobType": {
     "BLANKETS": "Blankets",
@@ -371,7 +478,10 @@
       "reason": "Give a reason of at least 3 characters."
     },
     "show": "Show",
-    "applied": "Applied"
+    "applied": "Applied",
+    "helpsDone_one": "{{count}} help done",
+    "helpsDone_other": "{{count}} helps done",
+    "helpsDoneLabel": "Helps done"
   },
   "admin": {
     "title": "Managers and areas",
@@ -475,7 +585,11 @@
     "reason": "Reason",
     "reasonHint": "Required. Kept in the record, never shown to the reporter.",
     "decide": "Record the decision",
-    "decided": "Decision recorded"
+    "decided": "Decision recorded",
+    "rateTitle": "Rate the delivery",
+    "rateOptional": "Optional. Only the delivery person and managers see ratings.",
+    "stars_one": "{{count}} star",
+    "stars_other": "{{count}} stars"
   },
   "incidentState": {
     "OPEN": "Searching",
@@ -598,7 +712,20 @@
     "PLACES_FULL": "All places are taken. Thank you for offering.",
     "ALREADY_ACTIVE": "Finish or give back your current request first.",
     "LAST_PLACE_FOR_TRUSTED": "The last place is kept for a Trusted volunteer.",
-    "TOO_MANY_OPEN_REPORTS": "You already have 3 open reports. Wait for one to finish, or call 112 in an emergency."
+    "TOO_MANY_OPEN_REPORTS": "You already have 3 open reports. Wait for one to finish, or call 112 in an emergency.",
+    "SIGN_IN_AGAIN": "For your safety, a password can only be set within 15 minutes of signing in with the OTP. Use Forgot password again.",
+    "ALREADY_FUNDED": "Someone is already paying for this request.",
+    "NOT_FUNDER": "Only the person paying for this can record the amount.",
+    "NOT_ENOUGH_COINS": "You don’t have enough coins for this gift yet.",
+    "BELOW_MINIMUM": "That is below the minimum for this order.",
+    "PAYMENT_FAILED": "The payment could not be confirmed. If money left your account, contact a manager.",
+    "NO_UPI_ID": "Add your UPI ID first.",
+    "NOTHING_TO_PAY_OUT": "There is nothing to pay out right now.",
+    "IDENTITY_NOT_CONFIGURED": "DigiLocker verification isn’t switched on yet. Please try again later.",
+    "IDENTITY_FAILED": "DigiLocker did not confirm the account. Start the verification again.",
+    "IDENTITY_IN_USE": "This DigiLocker account has already verified another FrostLink account.",
+    "NO_GOVERNMENT_ID": "No Aadhaar, PAN or driving licence was found in your DigiLocker.",
+    "PHONE_TAKEN": "Another account already uses this phone number."
   },
   "time": {
     "ist": "{{time}} IST"
@@ -608,13 +735,22 @@
     "nearby": "Nearby",
     "missions": "Missions",
     "help": "Help someone",
-    "me": "Me",
+    "me": "Profile",
     "requests": "Requests",
     "queue": "Queue",
     "open": "Open menu",
     "close": "Close menu",
     "collapse": "Collapse sidebar",
-    "expand": "Expand sidebar"
+    "expand": "Expand sidebar",
+    "volunteers": "Volunteers",
+    "managers": "Managers",
+    "home": "Home",
+    "gifts": "Gifts",
+    "giftRequests": "Gift requests",
+    "wallet": "Wallet",
+    "deliveryVideos": "Delivery videos",
+    "payouts": "Payouts",
+    "settings": "Settings"
   },
   "feed": {
     "storiesLabel": "Happening now",
@@ -624,7 +760,9 @@
     "pledge": "Pledge",
     "all": "All",
     "asks": "Requests",
-    "allMissions": "See every mission"
+    "allMissions": "See every mission",
+    "metresAway": "{{metres}} m away",
+    "kmAway": "{{km}} km away"
   },
   "nearby": {
     "title": "Nearby",
@@ -636,7 +774,13 @@
     "streetEmpty": "The street is dark. Every mission here lights it a little.",
     "emptyTitle": "Nothing planned here yet",
     "emptyBody": "Ask for a blanket drive, a khichdi night or a visit. Neighbours add \"I'd join\", and a manager hosts it.",
-    "feedLabel": "What's happening nearby"
+    "feedLabel": "What's happening nearby",
+    "nearYou": "Near you",
+    "around": "Around {{place}}",
+    "radiusLabel": "How far to look",
+    "radiusAll": "All",
+    "radiusKm": "{{km}} km",
+    "noneWithin": "No missions within {{km}} km of you yet. Choose a wider distance."
   },
   "missions": {
     "progress": "{{confirmed}} of {{goal}} {{unit}} in",
@@ -777,6 +921,289 @@
       "roles": "Give every role a name and at least 1 place. Names must differ.",
       "notes": "Keep notes under 500 characters.",
       "requestId": "That request is no longer open."
+    },
+    "venueUseHere": "Add this place to the map from my location",
+    "venueAdded": "Venue added to the map, rounded to about 100 m.",
+    "venueHint": "Optional. Do this while you are at the venue, so people nearby see how far it is."
+  },
+  "help": {
+    "chooseTitle": "Choose what you can give",
+    "priceGuide": "Prices are shown in your currency. Items come from the FrostLink stock; your payment pays for them.",
+    "nearbyTitle": "People nearby who need {{category}}",
+    "chooseFirst": "Choose what you will bring first, then pick someone.",
+    "peopleNeed_one": "1 person needs this",
+    "peopleNeed_other": "{{count}} people need this",
+    "distance": "About {{km}} km from your duty spot",
+    "distanceUnknown": "Distance not known",
+    "needBy": "Needed by {{time}}",
+    "bring": "I’ll bring this",
+    "bringing": "You’re bringing: {{item}}",
+    "noneNearby": "Nobody near you needs {{category}} right now. While you are on duty, new requests will appear here.",
+    "onlyVolunteers": "Only volunteers a manager has met can bring help to people. Apply once, and a manager will meet you.",
+    "waitingApproval": "Your volunteer application is waiting for a manager. You can bring help once you are approved.",
+    "needItYourself": "Need this yourself, or saw someone who does?",
+    "items": {
+      "FLEECE": {
+        "name": "Fleece blanket",
+        "note": "Light and quick to dry. Good for a first night."
+      },
+      "WOOL": {
+        "name": "Wool blanket",
+        "note": "Warmest for nights below 5 °C."
+      },
+      "QUILT": {
+        "name": "Razai (quilt)",
+        "note": "Thick, for someone sleeping outside all winter."
+      },
+      "SOCKS_CAP": {
+        "name": "Socks and woollen cap",
+        "note": "Small, and stops most heat loss at night."
+      },
+      "SWEATER": {
+        "name": "Sweater",
+        "note": "Say the size if you know it: adult or child."
+      },
+      "JACKET": {
+        "name": "Winter jacket",
+        "note": "For someone who works or travels at night."
+      },
+      "MEAL": {
+        "name": "Hot meal",
+        "note": "Khichdi, a thali or rotis with sabzi."
+      },
+      "RATION": {
+        "name": "Dry ration kit",
+        "note": "Rice, dal, oil and salt for a few days."
+      },
+      "WALK": {
+        "name": "Walk them to a shelter",
+        "note": "If the shelter is close and they can walk."
+      },
+      "AUTO": {
+        "name": "Auto ride to a shelter",
+        "note": "You pay the driver directly."
+      },
+      "CAR": {
+        "name": "Drive them yourself",
+        "note": "Take a second volunteer with you."
+      },
+      "SNACKS": {
+        "name": "Tea and snacks",
+        "note": "Hot tea and snacks for a few people right now."
+      }
+    },
+    "fromPrice": "From {{price}}",
+    "priceRange": "{{low}}–{{high}}",
+    "free": "Free"
+  },
+  "emails": {
+    "loginCode": {
+      "subject": "Your FrostLink code: {{code}}",
+      "body": "Your FrostLink sign-in code is {{code}}.\n\nIt works for 5 minutes. If you did not ask for it, you can ignore this email: nobody can sign in without the code.\n\nFrostLink is not an emergency service. If a life is in danger, call 112."
     }
+  },
+  "roles": {
+    "managerTitle": "Manager",
+    "toVerify": "accounts to verify",
+    "giftsToApprove": "gift requests",
+    "deliveryTitle": "Your deliveries",
+    "totalOrders": "total orders",
+    "successfulOrders": "successful",
+    "unsuccessfulOrders": "unsuccessful",
+    "rating_one": "rating ({{count}} review)",
+    "rating_other": "rating ({{count}} reviews)",
+    "helperTitle": "Your help",
+    "seeGifts": "Gifts",
+    "totalHelped": "total helped",
+    "moneySpent": "money spent",
+    "coins": "coins",
+    "reporterTitle": "Your posts",
+    "totalPosts": "total posts",
+    "successful": "successful",
+    "unsuccessful": "unsuccessful",
+    "open": "still open",
+    "wallet": "Wallet {{amount}}",
+    "paymentsWaiting": "payments waiting",
+    "videosToCheck": "videos to check",
+    "payoutsToPay": "payouts to pay"
+  },
+  "funding": {
+    "payTitle": "Pay for someone’s {{category}}",
+    "payBody": "Pay for an item from the FrostLink stock; a verified delivery partner takes it to them.",
+    "payForThis": "I’ll pay for this",
+    "someoneNeeds": "Someone needs this",
+    "posted": "Asked {{ago}}",
+    "noneToPay": "No open requests for {{category}} need paying for right now.",
+    "title": "Who pays",
+    "youPay": "You are paying for: {{item}}",
+    "paidBy": "{{item}}, paid by {{name}}",
+    "amountBy": "{{amount}} by {{method}}"
+  },
+  "gifts": {
+    "title": "Gifts",
+    "yourCoins": "Your coins",
+    "howToEarn": "Earn 10 coins for each verified delivery, 10 for each request you paid for once it is delivered, and 5 when a request you posted is resolved.",
+    "price": "{{coins}} coins",
+    "progress": "{{have}} of {{need}} coins",
+    "enough": "You have enough coins.",
+    "moreNeeded_one": "{{count}} more coin needed",
+    "moreNeeded_other": "{{count}} more coins needed",
+    "claim": "Claim gift",
+    "claimed": "Claimed. A manager will contact you to hand it over.",
+    "myClaims": "Your claims",
+    "noClaims": "No claims yet.",
+    "claimedOn": "Claimed {{date}} for {{coins}} coins",
+    "state": {
+      "PENDING": "Waiting for a manager",
+      "APPROVED": "Handed over",
+      "REJECTED": "Refused, coins returned"
+    },
+    "queueTitle": "Gift requests",
+    "queueBody": "Approve once you have handed the gift over. Refusing gives the coins back.",
+    "waiting_one": "{{count}} waiting",
+    "waiting_other": "{{count}} waiting",
+    "noneWaiting": "Nothing waiting.",
+    "claimedBy": "{{name}}, {{date}}, {{coins}} coins",
+    "approve": "Handed over",
+    "refuse": "Refuse",
+    "approved": "Marked as handed over",
+    "refused": "Refused. The coins went back.",
+    "decided": "Decided",
+    "items": {
+      "GIFT_500": {
+        "name": "Thank-you certificate and badge",
+        "about": "A signed FrostLink certificate and a pin badge."
+      },
+      "GIFT_750": {
+        "name": "Canteen meal coupon",
+        "about": "A full meal at the campus canteen."
+      },
+      "GIFT_1500": {
+        "name": "FrostLink T-shirt",
+        "about": "Choose your size when a manager contacts you."
+      },
+      "GIFT_2500": {
+        "name": "Winter hoodie",
+        "about": "A warm FrostLink hoodie."
+      },
+      "GIFT_5000": {
+        "name": "Winter jacket",
+        "about": "A proper winter jacket, for the most helpful."
+      }
+    }
+  },
+  "payment": {
+    "title": "Pay for: {{item}}",
+    "amountLabel": "Amount ({{currency}})",
+    "foodMinimum": "Food orders start at {{minimum}}.",
+    "amountInvalid": "Enter an amount, like 650.",
+    "belowMinimum": "Food orders start at {{minimum}}.",
+    "methodLabel": "Pay with",
+    "method": {
+      "UPI": "UPI",
+      "RAZORPAY": "Razorpay (card, UPI, netbanking)"
+    },
+    "whereMoneyGoes": "Your payment goes to the FrostLink fund that buys the items.",
+    "pay": "Pay {{amount}}",
+    "cancel": "Cancel",
+    "testDone": "Test payment recorded. No money moved: payments are in test mode.",
+    "paid": "Paid. Thank you.",
+    "cancelled": "The payment was not finished. You can try again.",
+    "freeItem": "This one is free: no payment needed.",
+    "upiPay": "Pay {{amount}} to {{upi}} in your UPI app.",
+    "openUpiApp": "Open my UPI app",
+    "referenceLabel": "UPI reference (UTR)",
+    "referenceHint": "The 12-digit number your UPI app shows after paying.",
+    "referenceInvalid": "Enter the reference from your UPI app, 6 to 30 letters or numbers.",
+    "iHavePaid": "I have paid",
+    "upiRecorded": "Thank you. FrostLink will match your UPI payment.",
+    "state": {
+      "PENDING": "Waiting for payment",
+      "PAID": "Paid",
+      "UPI_CLAIMED": "Paid by UPI, being matched",
+      "TEST": "Test payment"
+    }
+  },
+  "proof": {
+    "title": "Delivery video",
+    "ask": "Upload a short video of the delivery. Once it is checked you earn {{fee}} and 10 coins.",
+    "tipItems": "Film the items being handed over.",
+    "tipFaces": "Avoid faces; don’t say names.",
+    "tipLength": "Up to 30 seconds (50 MB).",
+    "record": "Record or choose a video",
+    "uploading": "Uploading",
+    "uploaded": "Video uploaded. A manager checks it within 30 minutes.",
+    "wrongType": "Use an MP4, WebM or MOV video.",
+    "tooBig": "The video is over 50 MB. Record a shorter one.",
+    "privacy": "Only managers watch it. It is deleted for good as soon as it is checked.",
+    "waiting": "Waiting for a manager. If nobody checks it by {{time}}, it is approved automatically.",
+    "verified": "Verified by a manager. {{fee}} is in your wallet.",
+    "verifiedAuto": "Approved automatically after 30 minutes. {{fee}} is in your wallet.",
+    "rejected": "A manager rejected this video, so this delivery earns nothing.",
+    "seeWallet": "See wallet",
+    "state": {
+      "PENDING": "Being checked",
+      "VERIFIED": "Verified",
+      "REJECTED": "Rejected"
+    },
+    "queueTitle": "Delivery videos",
+    "queueBody": "Watch each video and approve or reject it. Unchecked videos are approved after 30 minutes. Videos are deleted for good once decided.",
+    "noneWaiting": "No videos waiting.",
+    "byPartner": "{{name}}, {{category}}",
+    "autoIn_one": "Approved automatically in {{count}} minute",
+    "autoIn_other": "Approved automatically in {{count}} minutes",
+    "approve": "Approve",
+    "reject": "Reject",
+    "approvedToast": "Approved. The fee went to their wallet.",
+    "rejectedToast": "Rejected. The video was deleted."
+  },
+  "wallet": {
+    "title": "Wallet",
+    "balance": "Your balance",
+    "requestPayout": "Request payout",
+    "payoutRequested": "Payout requested. A manager will pay it to your UPI ID.",
+    "howItWorks": "You earn a delivery fee for each verified delivery. Add your UPI ID, then request a payout; a manager pays it.",
+    "upiLabel": "Your UPI ID",
+    "saveUpi": "Save UPI ID",
+    "upiSaved": "UPI ID saved",
+    "upiInvalid": "Enter a UPI ID like name@okaxis.",
+    "history": "History",
+    "noHistory": "Nothing yet. Verified deliveries appear here.",
+    "earned": "Delivery verified",
+    "payout": "Payout",
+    "payoutState": {
+      "PENDING": "Waiting",
+      "PAID": "Paid",
+      "REFUSED": "Refused, back in wallet"
+    },
+    "payoutsTitle": "Payouts",
+    "payoutsBody": "Pay each delivery partner by UPI, then mark it paid. Refusing puts the money back in their wallet.",
+    "noPayouts": "No payout requests.",
+    "toUpi": "to {{name}} ({{upi}})",
+    "markPaid": "Mark paid",
+    "markedPaid": "Marked as paid",
+    "refuse": "Refuse"
+  },
+  "settings": {
+    "title": "Settings"
+  },
+  "identity": {
+    "title": "Verify your account",
+    "body": "Verify with a government ID (Aadhaar, PAN or driving licence) through DigiLocker. You sign in on DigiLocker and choose to share.",
+    "verify": "Verify with DigiLocker",
+    "opening": "Opening DigiLocker",
+    "privacy": "FrostLink keeps only which kinds of ID you hold and the name on record, never an ID number, date of birth or Aadhaar details.",
+    "verifiedTitle": "Verified with DigiLocker",
+    "verifiedBody": "{{documents}}, on {{date}}",
+    "nameOnRecord": "Name on record: {{name}}",
+    "kind": {
+      "AADHAAR": "Aadhaar",
+      "PAN": "PAN",
+      "DRIVING_LICENCE": "Driving licence"
+    },
+    "done": "Account verified",
+    "cancelled": "Verification was cancelled on DigiLocker. You can try again from your profile.",
+    "failed": "DigiLocker did not send back what was needed. Try again from your profile.",
+    "backToProfile": "Back to profile"
   }
 }

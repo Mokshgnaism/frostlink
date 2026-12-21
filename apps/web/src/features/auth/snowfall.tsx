@@ -38,9 +38,12 @@ const FLAKES: Flake[] = (() => {
   });
 })();
 
-export function Snowfall() {
+export function Snowfall({ className = '' }: { className?: string }) {
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none fixed inset-0 overflow-hidden ${className}`}
+    >
       {FLAKES.map((flake, index) => (
         <span
           key={index}

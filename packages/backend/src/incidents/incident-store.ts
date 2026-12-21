@@ -139,16 +139,16 @@ export interface IncidentAggregate {
  *   TRU-4, MAT-5).
  * - FREE_PLACE: clear activeIncidentId if it is this incident.
  * - OPEN_REPORT: openReports + 1; with `limit`, only while below it (REP-7).
- * - CLOSE_REPORT: openReports - 1.
- * - CONFIRM_JOB: confirmedJobs + 1.
+ * - CLOSE_REPORT: openReports - 1; plus `coins` when the report was resolved (21 Dec).
+ * - CONFIRM_JOB: confirmedJobs + 1; plus `coins`, and the reporter's 1–5 `rating` (21 Dec).
  * None of these touch the profile's version, so they never conflict with a P1 save.
  */
 export type UserLinkChange =
   | { userId: UserId; op: 'TAKE_PLACE'; incidentId: Ulid; now: IsoDateTime }
   | { userId: UserId; op: 'FREE_PLACE'; incidentId: Ulid }
   | { userId: UserId; op: 'OPEN_REPORT'; limit: number | null }
-  | { userId: UserId; op: 'CLOSE_REPORT' }
-  | { userId: UserId; op: 'CONFIRM_JOB' };
+  | { userId: UserId; op: 'CLOSE_REPORT'; coins?: number }
+  | { userId: UserId; op: 'CONFIRM_JOB'; coins?: number; rating?: number };
 
 export interface IncidentChange {
   /** The META as read: the write happens only if state and version are still these. */

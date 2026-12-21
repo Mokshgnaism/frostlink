@@ -2,6 +2,7 @@
 // Field list: docs/api/p1-platform-auth.md §4.
 import type {
   AreaId,
+  GovernmentId,
   IsoDateTime,
   JobType,
   LatLng,
@@ -42,9 +43,31 @@ export interface UserRecord {
   dutyBase: LatLng | null;
   /** Opt-in home for alerts near home, rounded to ~100 m (HOM-1). Never shown to others (HOM-5). */
   home: LatLng | null;
+  /** Profile addresses (21 Dec): written by the person, never shown to anyone else. */
+  permanentAddress: string | null;
+  currentAddress: string | null;
+  /** ISO country the person chose on their profile (21 Dec). */
+  country: string | null;
+  /** Government ID seen through DigiLocker (21 Dec); never an ID number. */
+  identity: {
+    method: 'DIGILOCKER';
+    documents: GovernmentId[];
+    verifiedAt: IsoDateTime;
+    name: string | null;
+  } | null;
   activeIncidentId: Ulid | null;
   openReports: number;
   confirmedJobs: number;
+  /** Coins earned minus coins spent on gifts (21 Dec). */
+  coins: number;
+  /** Sum and count of the 1–5 ratings reporters gave this person's deliveries (21 Dec). */
+  ratingSum: number;
+  ratingCount: number;
+  /** Delivery fees earned and not yet paid out, in walletCurrency (21 Dec). */
+  walletBalance: number;
+  walletCurrency: string | null;
+  /** Where payouts go, e.g. name@okaxis. Never shown to anyone but managers paying out. */
+  upiId: string | null;
   createdAt: IsoDateTime;
   version: number;
 }
@@ -81,9 +104,19 @@ export function newUserRecord(userId: UserId, email: string, now: Date): UserRec
     dutyArea: null,
     dutyBase: null,
     home: null,
+    permanentAddress: null,
+    currentAddress: null,
+    country: null,
+    identity: null,
     activeIncidentId: null,
     openReports: 0,
     confirmedJobs: 0,
+    coins: 0,
+    ratingSum: 0,
+    ratingCount: 0,
+    walletBalance: 0,
+    walletCurrency: null,
+    upiId: null,
     createdAt: now.toISOString(),
     version: 1,
   };
@@ -97,6 +130,13 @@ export const FIELDS_WRITTEN_ELSEWHERE = [
   'activeIncidentId',
   'openReports',
   'confirmedJobs',
+  'coins',
+  'ratingSum',
+  'ratingCount',
+  'walletBalance',
+  'walletCurrency',
+  'upiId',
+  'identity',
 ] as const;
 
 /** A history item stored next to the profile: `APPLICATION`, `APPROVAL#<iso>`, `DECISION#<iso>`, `ROLE#<iso>`. */

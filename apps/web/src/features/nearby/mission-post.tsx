@@ -11,7 +11,14 @@ import { WarmStreet } from '../../components/warm-street.tsx';
 import { formatAgo, formatWhen } from '../../lib/time.ts';
 import { useProgressLabel } from '../missions/mission-item.tsx';
 
-export function MissionPost({ mission }: { mission: MissionSummary }) {
+export function MissionPost({
+  mission,
+  distanceM = null,
+}: {
+  mission: MissionSummary;
+  /** From where you are (Home's GPS) to the venue, when both are known. */
+  distanceM?: number | null;
+}) {
   const { t } = useTranslation();
   const progress = useProgressLabel();
   const host = mission.host.displayName || t('missions.someone');
@@ -32,6 +39,13 @@ export function MissionPost({ mission }: { mission: MissionSummary }) {
             })}
           </p>
         </div>
+        {distanceM !== null ? (
+          <span className="shrink-0 rounded-full border border-mist px-2.5 py-1 text-sm font-semibold">
+            {distanceM < 1000
+              ? t('feed.metresAway', { metres: Math.max(100, Math.round(distanceM / 100) * 100) })
+              : t('feed.kmAway', { km: (distanceM / 1000).toFixed(1) })}
+          </span>
+        ) : null}
         <MissionSign type={mission.type} size="sm" />
       </header>
 

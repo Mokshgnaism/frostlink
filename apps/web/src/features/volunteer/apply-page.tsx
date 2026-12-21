@@ -118,7 +118,7 @@ export function ApplyPage() {
       const photoKey = await uploadProfilePhoto(photo.blob);
       await apply.mutateAsync({ ...values, photoKey, safetyRulesVersion: SAFETY_RULES_VERSION });
       toast(t('apply.submitted'));
-      await navigate('/me#volunteer');
+      await navigate('/settings#volunteer');
     } catch (error) {
       setSendError(t(errorKey(error)));
     } finally {

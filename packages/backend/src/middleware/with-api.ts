@@ -49,6 +49,12 @@ export interface ApiContext<B, Q, P> {
   params: Parsed<P>;
   requestId: string;
   now: Date;
+  /** When this sign-in happened (the token's auth_time), or null if the token lacks it. */
+  signedInAt: Date | null;
+  /** The caller's phone number from the ID token (sets their currency, 21 Dec), or null. */
+  phone: string | null;
+  /** The email in the ID token: the login email, after any verified change (21 Dec). */
+  tokenEmail: string;
   logger: Logger;
 }
 
@@ -109,6 +115,13 @@ function claim(event: ApiEvent, name: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+/** auth_time is seconds since 1970; API Gateway passes JWT claims as strings. */
+function authTime(event: ApiEvent): Date | null {
+  const value = event.requestContext.authorizer.jwt.claims.auth_time;
+  const seconds = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000) : null;
+}
+
 export function withApi<
   B extends ZodType | undefined = undefined,
   Q extends ZodType | undefined = undefined,
@@ -144,6 +157,9 @@ export function withApi<
         params: parsePart(options.params as P, event.pathParameters ?? {}, 'params'),
         requestId,
         now,
+        signedInAt: authTime(event),
+        phone: claim(event, 'phone_number') ?? null,
+        tokenEmail: email,
         logger,
       };
 

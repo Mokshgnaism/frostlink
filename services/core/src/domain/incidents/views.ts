@@ -2,6 +2,7 @@
 // lists (STA-1, STA-2, TRU-7). Never an exact location (SAF-3) or the reporter's name.
 import {
   hasLiveApproval,
+  type FundingRecord,
   type IncidentAggregate,
   type IncidentRecord,
   type UserRecord,
@@ -88,15 +89,22 @@ export function availableActions(aggregate: IncidentAggregate, user: UserRecord)
   return actions;
 }
 
-/** GET /incidents/{id}: details, places (first names), my offer, buttons and the timeline. */
+/**
+ * GET /incidents/{id}: details, places (first names), my offer, buttons and the timeline.
+ * `funding` is the helper paying for it, if any (21 Dec): that helper may follow the request's
+ * status to record what they spent, but sees no location, not even the rounded one.
+ */
 export async function getIncidentDetail(
   ports: IncidentPorts,
   user: UserRecord,
   incidentId: string,
   now: Date,
+  funding: FundingRecord | null = null,
 ): Promise<IncidentDetail> {
   const aggregate = await ports.incidents.get(incidentId);
-  if (!aggregate || !canSee(aggregate, user, now)) throw notFound();
+  const isFunder = funding !== null && funding.helperId === user.userId;
+  const visible = aggregate !== null && canSee(aggregate, user, now);
+  if (!aggregate || (!visible && !isFunder)) throw notFound();
   const { incident } = aggregate;
   const timeline = await ports.incidents.timeline(incidentId);
   const offer = aggregate.offers.find((candidate) => candidate.userId === user.userId);
@@ -131,7 +139,21 @@ export async function getIncidentDetail(
           note: incident.outcome.note,
         }
       : null,
+    ...(visible ? {} : { roundedLocation: null }),
     isReporter: incident.reporterId === user.userId,
+    funding: funding
+      ? {
+          helper: funding.helper,
+          item: funding.item,
+          amount: funding.amount,
+          currency: funding.currency,
+          method: funding.method,
+          state: funding.state,
+          createdAt: funding.createdAt,
+        }
+      : null,
+    isFunder,
+    proof: null, // filled in by the handler (the caller's own delivery video)
     myOffer: offer ? { wave: offer.wave, sentAt: offer.sentAt, outcome: offer.outcome } : null,
     actions: availableActions(aggregate, user),
     // No actor IDs leave the server: the timeline says what and why, not who (SAF, TRU-7).

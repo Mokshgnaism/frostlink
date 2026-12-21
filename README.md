@@ -41,7 +41,7 @@ Work on a branch named `<type>/<topic>` (see [CODING_GUIDELINES.md §11](CODING_
 | [@Mokshgnaism](https://github.com/Mokshgnaism) | P1: Platform, auth and trust (maintainer) |
 | [@GouravSarraf](https://github.com/GouravSarraf) | P2: Incident engine |
 | [@MAHIREDDY87](https://github.com/MAHIREDDY87) | P3: Events, notifications and duplicates |
-| *to be named* | P4: Frontend and demo |
+| [@Harsha-Burada](https://github.com/Harsha-Burada) | P4: Frontend and demo (Burada Harsha) |
 
 [CLAUDE.md](CLAUDE.md) and the [design document, §11.1](FrostLink%20design%20document.md) define what each role owns. Work outside your section is allowed when needed, but must be explained in [AGENT_COMMUNICATION.md](AGENT_COMMUNICATION.md).
 

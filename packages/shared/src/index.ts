@@ -7,3 +7,6 @@ export * from './photos.ts';
 export * from './ids.ts';
 export * from './missions.ts';
 export * from './incidents.ts';
+export * from './identity.ts';
+export * from './money.ts';
+export * from './rewards.ts';

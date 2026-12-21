@@ -2,6 +2,7 @@
 import {
   assertAccess,
   hasLiveApproval,
+  profilePhotoPrefix,
   type AreaRecord,
   type UserRecord,
 } from '@frostlink/backend';
@@ -16,6 +17,7 @@ import {
   type VolunteerSelf,
 } from '@frostlink/shared';
 import { findAreaContaining } from './areas.ts';
+import { identityView } from './identity.ts';
 
 function volunteerView(user: UserRecord, now: Date): VolunteerSelf | null {
   if (user.volunteerStatus === 'NOT_APPLIED' || !user.applicationAreaId) return null;
@@ -56,7 +58,14 @@ export function toMe(user: UserRecord, now: Date): Me {
     userId: user.userId,
     email: user.email,
     displayName: user.displayName,
-    photoUrl: null, // presigned profile photo links arrive with POST /photo-links (P2)
+    photoUrl: null, // signed by the handler (withPhotoUrl) when there is a photo
+    fullName: user.fullName,
+    permanentAddress: user.permanentAddress,
+    currentAddress: user.currentAddress,
+    country: user.country,
+    // Verified = a government ID seen through DigiLocker (21 Dec).
+    verified: user.identity !== null,
+    identity: identityView(user),
     role: user.role,
     managerOf: user.managerOf,
     managerGroup: user.managerGroup,
@@ -81,6 +90,20 @@ export function updateMe(
 ): UserRecord {
   const next: UserRecord = { ...user };
   if (request.displayName !== undefined) next.displayName = request.displayName;
+  // Profile (21 Dec). A photo must be one this person uploaded through POST /photo-links.
+  if (request.fullName !== undefined) next.fullName = request.fullName;
+  if (request.permanentAddress !== undefined)
+    next.permanentAddress = request.permanentAddress || null;
+  if (request.currentAddress !== undefined) next.currentAddress = request.currentAddress || null;
+  if (request.country !== undefined) next.country = request.country;
+  if (request.photoKey !== undefined) {
+    if (!request.photoKey.startsWith(profilePhotoPrefix(user.userId))) {
+      throw new DomainError('VALIDATION_FAILED', 'Upload the photo first', {
+        field: 'body.photoKey',
+      });
+    }
+    next.photoKey = request.photoKey;
+  }
   // Alerts near home are for every user, not only volunteers (HOM-1).
   if (request.home !== undefined) {
     next.home = request.home === null ? null : roundLatLng(request.home, HOME_ROUNDING_DEGREES);

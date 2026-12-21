@@ -14,6 +14,7 @@ const SHORT_KIND: Readonly<Record<TimerKind, string>> = {
   CHECK_IN_EXPIRE: 'silent',
   NEED_BY: 'needby',
   CONFIRM_TIMEOUT: 'confirm',
+  PROOF_AUTO_APPROVE: 'proof',
 };
 
 /** A unique, readable execution name of at most 80 characters, e.g. `start-01JF…-01JG…`. */
@@ -23,6 +24,8 @@ export function executionName(task: TimerTask): string {
   if (task.wave !== undefined) parts.push(`w${String(task.wave)}`);
   if (task.attemptId !== undefined) parts.push(task.attemptId);
   if (task.checkInSeq !== undefined) parts.push(`s${String(task.checkInSeq)}`);
+  // One delivery video per partner per incident: `proof-<incident>-<user>` (69 characters).
+  if (task.kind === 'PROOF_AUTO_APPROVE' && task.userId) parts.push(task.userId);
   return parts.join('-').slice(0, 80);
 }
 

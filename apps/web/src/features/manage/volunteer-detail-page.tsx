@@ -251,6 +251,7 @@ export function VolunteerDetailPage() {
               {volunteer.data.helpOffered.map((job) => t(`jobType.${job}`)).join(', ')}
             </Fact>
             <Fact label={t('manage.applied')}>{formatDate(volunteer.data.submittedAt)}</Fact>
+            <Fact label={t('manage.helpsDoneLabel')}>{volunteer.data.confirmedJobs}</Fact>
           </dl>
 
           {volunteer.data.approvals.length + volunteer.data.decisions.length > 0 ? (

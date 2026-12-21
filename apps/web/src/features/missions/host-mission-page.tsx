@@ -7,12 +7,12 @@ import {
   MISSION_UNITS,
   type MissionType,
 } from '@frostlink/shared';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Button, TextButton } from '../../components/ui/button.tsx';
 import { ChoiceGroup, TextArea, TextField } from '../../components/ui/fields.tsx';
-import { WarningIcon } from '../../components/ui/icons.tsx';
+import { CheckIcon, CrosshairIcon, WarningIcon } from '../../components/ui/icons.tsx';
 import { Notice, Screen } from '../../components/ui/screen.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
 import { errorKey } from '../../lib/api.ts';
@@ -20,6 +20,7 @@ import { useCurrentArea } from '../../lib/area.ts';
 import { useCreateMission, useMissionAsks } from '../../lib/mission-queries.ts';
 import { useMe } from '../../lib/queries.ts';
 import { istToIso } from '../../lib/time.ts';
+import { useLocationFix } from '../../lib/use-location-fix.ts';
 
 interface RoleDraft {
   name: string;
@@ -51,6 +52,13 @@ export function HostMissionPage() {
   const [date, setDate] = useState('');
   const [time, setTime] = useState('17:00');
   const [placeName, setPlaceName] = useState('');
+  // Optional map point of the venue, so Home can show "1.2 km away" (rounded on the server).
+  const venueFix = useLocationFix();
+  const venuePoint = venueFix.state === 'FIXED' ? venueFix.fix?.point : undefined;
+  const { state: venueState, stop: stopVenueFix } = venueFix;
+  useEffect(() => {
+    if (venueState === 'FIXED') stopVenueFix();
+  }, [venueState, stopVenueFix]);
   const [notes, setNotes] = useState('');
   const [roles, setRoles] = useState<RoleDraft[]>([{ name: '', places: '2' }]);
   const [showErrors, setShowErrors] = useState(false);
@@ -66,6 +74,7 @@ export function HostMissionPage() {
     goal: goal === '' ? undefined : Number(goal),
     startsAt: istToIso(date, time),
     placeName,
+    ...(venuePoint ? { point: venuePoint } : {}),
     roles: roles.map((role) => ({ name: role.name, places: Number(role.places) })),
     notes,
     ...(requestId ? { requestId } : {}),
@@ -188,6 +197,26 @@ export function HostMissionPage() {
           }}
           error={errorFor('placeName')}
         />
+        <div>
+          {venuePoint ? (
+            <p className="flex items-center gap-2 text-sm">
+              <CheckIcon size={18} className="text-ice" />
+              {t('host.venueAdded')}
+            </p>
+          ) : (
+            <Button
+              type="button"
+              disabled={venueFix.state === 'LOCATING'}
+              onClick={() => {
+                venueFix.start();
+              }}
+            >
+              <CrosshairIcon size={20} />
+              {venueFix.state === 'LOCATING' ? t('home.locating') : t('host.venueUseHere')}
+            </Button>
+          )}
+          <p className="mt-1.5 text-sm text-haze">{t('host.venueHint')}</p>
+        </div>
 
         <fieldset>
           <legend className="font-semibold">{t('host.roles')}</legend>

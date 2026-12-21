@@ -3,6 +3,7 @@
 // Used by the server to allow transitions and by the web app to decide which buttons to show.
 // Written by P3 for the whole team (docs/plans/incident-engine.md); P2 owns packages/shared.
 import { z } from 'zod';
+import type { Funding, ProofView } from './rewards.ts';
 import { PageQuerySchema, UlidSchema, type AreaId, type LatLng } from './common.ts';
 import type { JobType } from './users.ts';
 import {
@@ -188,6 +189,8 @@ export const TIMER_KINDS = [
   'CHECK_IN_EXPIRE',
   'NEED_BY',
   'CONFIRM_TIMEOUT',
+  /** A delivery video nobody checked within 30 minutes is approved (21 Dec; rewards.ts). */
+  'PROOF_AUTO_APPROVE',
 ] as const;
 export type TimerKind = (typeof TIMER_KINDS)[number];
 
@@ -250,7 +253,13 @@ export const FinishRequestSchema = z.discriminatedUnion('kind', [
 export type FinishRequest = z.infer<typeof FinishRequestSchema>;
 
 /** POST /incidents/{id}/confirm: received, or not received (DEL-4). */
-export const ConfirmRequestSchema = z.object({ received: z.boolean() }).strict();
+export const ConfirmRequestSchema = z
+  .object({
+    received: z.boolean(),
+    /** 1–5 stars for the delivery, given when confirming it arrived (added 21 Dec). */
+    rating: z.number().int().min(1).max(5).optional(),
+  })
+  .strict();
 export type ConfirmRequest = z.infer<typeof ConfirmRequestSchema>;
 
 /** POST /incidents/{id}/cancel (reporter, OPEN or ASSIGNED). */
@@ -347,6 +356,12 @@ export interface IncidentDetail extends IncidentSummary {
     note: string | null;
   } | null;
   isReporter: boolean;
+  /** Who pays for it, if a helper does (added 21 Dec). */
+  funding: Funding | null;
+  /** The caller is that helper. */
+  isFunder: boolean;
+  /** The caller's own delivery video, if they delivered here (21 Dec). */
+  proof: ProofView | null;
   myOffer: { wave: number; sentAt: string; outcome: OfferOutcome } | null;
   actions: IncidentAction[];
   timeline: TimelineEntry[];

@@ -12,6 +12,7 @@ import {
   DomainError,
   MISSION_UNITS,
   newUlid,
+  roundLatLng,
   type AreaId,
   type CreateMissionAsk,
   type CreateMissionRequest,
@@ -25,6 +26,9 @@ import {
   type Ulid,
 } from '@frostlink/shared';
 import { managesArea } from './areas.ts';
+
+/** A mission's venue is kept to about 100 m: enough for "1.2 km away", no finer. */
+const MISSION_POINT_STEP = 0.001;
 
 export interface MissionPorts {
   missions: MissionStore;
@@ -83,6 +87,7 @@ function toSummary(mission: MissionRecord): MissionSummary {
     goal: mission.goal,
     startsAt: mission.startsAt,
     placeName: mission.placeName,
+    point: mission.point ?? null,
     state: mission.state,
     host: mission.host,
     pledged: mission.pledged,
@@ -127,6 +132,7 @@ export async function createMission(
     goal: request.goal,
     startsAt: request.startsAt,
     placeName: request.placeName,
+    point: request.point ? roundLatLng(request.point, MISSION_POINT_STEP) : null,
     notes: request.notes,
     state: 'OPEN',
     host: publicPerson(user),
