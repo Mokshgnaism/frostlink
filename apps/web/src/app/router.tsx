@@ -27,6 +27,8 @@ import { ProfilePage } from '../features/me/profile-page.tsx';
 import { SettingsPage } from '../features/me/settings-page.tsx';
 import { ReportPage } from '../features/report/report-page.tsx';
 import { ApplyPage } from '../features/volunteer/apply-page.tsx';
+import { OrderAlerts } from '../features/orders/order-alerts.tsx';
+import { OrdersPage } from '../features/orders/orders-page.tsx';
 import { useSession } from '../lib/session.ts';
 
 function RequireSession({ children }: { children: ReactNode }) {
@@ -42,7 +44,12 @@ function RequireSession({ children }: { children: ReactNode }) {
   if (!session.data) {
     return <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />;
   }
-  return children;
+  return (
+    <>
+      {children}
+      <OrderAlerts />
+    </>
+  );
 }
 
 function NotFound() {
@@ -80,6 +87,7 @@ export const router = createBrowserRouter([
   { path: '/gifts', element: guarded(<GiftsPage />) },
   { path: '/manage/gifts', element: guarded(<GiftsQueuePage />) },
   { path: '/wallet', element: guarded(<WalletPage />) },
+  { path: '/orders', element: guarded(<OrdersPage />) },
   { path: '/manage/videos', element: guarded(<ProofsPage />) },
   { path: '/manage/payouts', element: guarded(<PayoutsPage />) },
   { path: '*', element: <NotFound /> },

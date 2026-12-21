@@ -6,6 +6,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink } from 'react-router';
+import { useIsDeliveryPartner } from '../../lib/orders.ts';
 import { useMe } from '../../lib/queries.ts';
 import { BrandName } from './brand-name.tsx';
 import { ProfileCard } from './profile-card.tsx';
@@ -13,6 +14,7 @@ import { SignOutButton } from './sign-out-button.tsx';
 import { setDrawer, toggleSidebar, useSidebar } from '../../lib/sidebar.ts';
 import { DutyPill } from '../../features/volunteer/duty-status.tsx';
 import {
+  BagIcon,
   CameraIcon,
   CrossIcon,
   HomeIcon,
@@ -39,6 +41,7 @@ interface Place {
 function usePlaces() {
   const { t } = useTranslation();
   const me = useMe();
+  const partner = useIsDeliveryPartner();
   const isManager = me.data?.role === 'MANAGER' || me.data?.role === 'ADMIN';
   const main: Place[] = [
     { to: '/', label: t('nav.home'), icon: <HomeIcon />, end: true },
@@ -47,13 +50,15 @@ function usePlaces() {
     { to: '/gifts', label: t('nav.gifts'), icon: <GiftIcon /> },
     // Everyone's payments by month; delivery partners also see their balance (21 Dec).
     { to: '/wallet', label: t('nav.wallet'), icon: <WalletIcon /> },
+    // Delivery partners only: the orders offered to them (21 Dec).
+    ...(partner ? [{ to: '/orders', label: t('nav.orders'), icon: <BagIcon /> }] : []),
   ];
   // Manager tools sit in the sidebar, not under Me → Settings: approving volunteers is their job.
   const extra: Place[] = isManager
     ? [
         { to: '/manage/volunteers', label: t('nav.volunteers'), icon: <PeopleIcon /> },
         { to: '/manage/queue', label: t('nav.queue'), icon: <ShieldIcon /> },
-        { to: '/manage/gifts', label: t('nav.giftRequests'), icon: <GiftIcon /> },
+        // Gift requests are reached from the manager box on Home (21 Dec).
         { to: '/manage/videos', label: t('nav.deliveryVideos'), icon: <CameraIcon /> },
         { to: '/manage/payouts', label: t('nav.payouts'), icon: <WalletIcon /> },
         ...(me.data?.role === 'ADMIN'
@@ -202,7 +207,8 @@ function SideContent({ expanded, drawer }: { expanded: boolean; drawer: boolean 
           </Link>
         ) : null}
       </div>
-      <div className="flex flex-col gap-1">
+      {/* The links scroll when there are many; profile and sign out stay at the bottom. */}
+      <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1 pb-2">
         {places.main.map((place) => (
           <SideLink key={place.to} place={place} expanded={expanded} />
         ))}
@@ -227,7 +233,7 @@ function SideContent({ expanded, drawer }: { expanded: boolean; drawer: boolean 
           {expanded ? <span className="truncate">{t('nav.help')}</span> : null}
         </NavLink>
       </div>
-      <div className="mt-auto">
+      <div className="mt-auto shrink-0 pt-2">
         <DutyPill expanded={expanded} />
         <SideLink
           place={{ to: '/settings', label: t('nav.settings'), icon: <GearIcon /> }}

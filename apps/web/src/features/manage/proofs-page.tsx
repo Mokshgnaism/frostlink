@@ -1,5 +1,7 @@
-// Delivery videos for managers (21 Dec): watch, then approve or reject within 30 minutes. If
-// nobody does, the video is approved automatically. Either way it is then deleted for good.
+// Delivery videos for managers (21 Dec): only the risky ones. Trusted partners' videos pass at
+// once; these are new partners, spot checks, complaints, earlier rejections and low ratings,
+// riskiest first, in the manager's own areas. Each shows why it is here. Spot checks and new
+// partners pass after 30 minutes if nobody checks; the others wait for a person.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui/button.tsx';
@@ -32,7 +34,7 @@ export function ProofsPage() {
   const items = list.data?.items ?? [];
 
   return (
-    <Screen tabs title={t('proof.queueTitle')}>
+    <Screen tabs back="/" title={t('proof.queueTitle')}>
       <div className="max-w-3xl">
         <p className="text-haze">{t('proof.queueBody')}</p>
         {decide.error ? (
@@ -67,7 +69,20 @@ export function ProofsPage() {
                       category: t(`category.${proof.category}`),
                     })}
                   </p>
-                  <p className="text-sm text-haze">{t('proof.autoIn', { count: minutes })}</p>
+                  <ul className="mt-2 flex flex-wrap gap-2" aria-label={t('proof.whyLabel')}>
+                    {proof.reasons.map((reason) => (
+                      <li
+                        key={reason}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-mist px-2.5 py-0.5 text-sm"
+                      >
+                        <WarningIcon size={14} />
+                        {t(`proof.why.${reason}`)}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-sm text-haze">
+                    {proof.hold ? t('proof.heldNote') : t('proof.autoIn', { count: minutes })}
+                  </p>
                   {proof.videoUrl ? (
                     <video
                       src={proof.videoUrl}

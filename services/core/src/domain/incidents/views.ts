@@ -209,6 +209,7 @@ export async function listIncidents(
                 offer?.distanceM !== undefined && offer.distanceM !== null
                   ? roughDistanceM(offer.distanceM)
                   : null,
+              ...(offer ? { offerOutcome: offer.outcome } : {}),
             }
           : {}),
       };

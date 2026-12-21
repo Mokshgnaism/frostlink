@@ -74,6 +74,11 @@ function ManagerRow({
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{name}</p>
           <p className="truncate text-sm text-haze">{manager.email}</p>
+          {manager.isAdmin ? (
+            <p className="mt-1 inline-block rounded-full border border-mist px-2.5 py-0.5 text-sm font-semibold">
+              {t('admin.adminAllAreas')}
+            </p>
+          ) : null}
           <p className="mt-1 text-sm">{manager.group}</p>
           <p className="text-sm text-haze">
             {manager.appointedBy.displayName
@@ -84,7 +89,7 @@ function ManagerRow({
               : t('admin.appointedOn', { date: formatDate(manager.appointedAt) })}
           </p>
         </div>
-        {!removing ? (
+        {!removing && !manager.isAdmin ? (
           <TextButton
             onClick={() => {
               setRemoving(true);
@@ -247,8 +252,9 @@ export function AdminPage() {
           ) : (
             <ul className="mt-3 divide-y divide-mist/70 overflow-hidden rounded-group bg-fog">
               {(areas.data?.items ?? []).map((area) => {
-                const count = (managers.data?.items ?? []).filter((manager) =>
-                  manager.areaIds.includes(area.areaId),
+                // The admin covers every area but doesn't count toward its two managers.
+                const count = (managers.data?.items ?? []).filter(
+                  (manager) => !manager.isAdmin && manager.areaIds.includes(area.areaId),
                 ).length;
                 return (
                   <li key={area.areaId} className="px-4 py-4">

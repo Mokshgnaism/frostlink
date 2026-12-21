@@ -22,7 +22,7 @@ export function PayoutsPage() {
   const items = list.data?.items ?? [];
 
   return (
-    <Screen tabs title={t('wallet.payoutsTitle')}>
+    <Screen tabs back="/" title={t('wallet.payoutsTitle')}>
       <div className="max-w-3xl">
         <p className="text-haze">{t('wallet.payoutsBody')}</p>
         {decide.error ? (

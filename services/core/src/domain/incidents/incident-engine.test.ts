@@ -466,6 +466,17 @@ describe('what people see (STA-1, STA-2)', () => {
     expect(detail.actions).toContain('ACCEPT');
   });
 
+  it('Orders (21 Dec): an offer is PENDING until picked up, then ACCEPTED', async () => {
+    const world = createWorld();
+    const a = addVolunteer(world, 1, 0.5);
+    const id = await report(world);
+    const list = () =>
+      listIncidents(world.ports, world.user(a), { view: 'OFFERS', limit: 20 }, world.now);
+    expect((await list()).items[0]?.offerOutcome).toBe('PENDING');
+    await acceptPlace(world.ports, world.user(a), id, {}, world.now);
+    expect((await list()).items[0]?.offerOutcome).toBe('ACCEPTED');
+  });
+
   it('someone with no link to the incident gets NOT_FOUND', async () => {
     const world = createWorld();
     const id = await report(world);

@@ -91,8 +91,8 @@ const routes: Record<string, ApiHandler> = {
     async ({ user, phone, params, body, now }) =>
       ok(await submitProof(ports, user, phone, params.incidentId, body.key, now)),
   ),
-  'GET /manager/proofs': withApi(apiDeps, { auth: 'MANAGER' }, async () =>
-    ok(await managerProofs(ports)),
+  'GET /manager/proofs': withApi(apiDeps, { auth: 'MANAGER' }, async ({ user }) =>
+    ok(await managerProofs(ports, user)),
   ),
   'POST /manager/proofs/{incidentId}/{userId}/decision': withApi(
     apiDeps,

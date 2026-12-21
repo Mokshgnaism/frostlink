@@ -126,5 +126,6 @@ export function toManagerSummary(user: UserRecord): ManagerSummary {
     areaIds: user.managerOf,
     appointedBy: user.managerAppointedBy ?? { userId: '', displayName: '' },
     appointedAt: user.managerAppointedAt ?? user.createdAt,
+    isAdmin: user.role === 'ADMIN',
   };
 }

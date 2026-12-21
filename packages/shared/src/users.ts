@@ -315,6 +315,8 @@ export interface ManagerSummary {
   areaIds: AreaId[];
   appointedBy: PersonRef;
   appointedAt: IsoDateTime;
+  /** The admin, listed with the managers (21 Dec): manages every area, can't be removed here. */
+  isAdmin: boolean;
 }
 
 export interface Area {

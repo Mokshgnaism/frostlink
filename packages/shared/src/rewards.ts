@@ -116,6 +116,34 @@ export interface FundingNeedList {
 export const PROOF_STATES = ['PENDING', 'VERIFIED', 'REJECTED'] as const;
 export type ProofState = (typeof PROOF_STATES)[number];
 
+// Risk-based checking (21 Dec): managers can't watch every video, so only risky ones reach them.
+// A trusted partner's video is approved the moment it is uploaded. The rest go to the managers
+// of that area, riskiest first. A random few trusted videos are spot-checked too.
+/** Why a video needs a person, most serious first (the queue's order). */
+export const PROOF_REVIEW_REASONS = [
+  'PROBLEM', // the request was escalated, e.g. after a complaint
+  'REJECTED_BEFORE', // a video of theirs was rejected before
+  'LOW_RATING', // reporters rate their deliveries low
+  'NEW_PARTNER', // fewer than PROOF_TRUST.verifiedNeeded approved videos so far
+  'SPOT_CHECK', // a random check of a trusted partner
+] as const;
+export type ProofReviewReason = (typeof PROOF_REVIEW_REASONS)[number];
+/** These never pass on the 30-minute timer: a person must decide. */
+export const PROOF_HOLD_REASONS: readonly ProofReviewReason[] = [
+  'PROBLEM',
+  'REJECTED_BEFORE',
+  'LOW_RATING',
+];
+export const PROOF_TRUST = {
+  /** Approved videos before a partner's videos skip the manager. */
+  verifiedNeeded: 5,
+  /** Below this average (once there are minRatings ratings) every video is checked. */
+  minRating: 3.5,
+  minRatings: 3,
+  /** Share of trusted partners' videos still checked by a person. */
+  spotCheckPercent: 5,
+} as const;
+
 /** POST /incidents/{incidentId}/proof-link: where to upload the video (a presigned POST). */
 export const ProofLinkRequestSchema = z
   .object({
@@ -141,6 +169,8 @@ export interface ProofView {
   dueAt: IsoDateTime;
   decidedAt: IsoDateTime | null;
   auto: boolean;
+  /** Waiting for a person: the 30-minute timer won't approve it (risk-based checks, 21 Dec). */
+  hold?: boolean;
 }
 
 /** GET /manager/proofs: videos waiting, each with a 5-minute view link. */
@@ -151,6 +181,10 @@ export interface ManagerProof {
   uploadedAt: IsoDateTime;
   dueAt: IsoDateTime;
   videoUrl: string | null;
+  /** Why this one needs a person (risk-based checking, 21 Dec). */
+  reasons: ProofReviewReason[];
+  /** True when the 30-minute timer will not approve it: a person must decide. */
+  hold: boolean;
 }
 export interface ManagerProofList {
   items: ManagerProof[];

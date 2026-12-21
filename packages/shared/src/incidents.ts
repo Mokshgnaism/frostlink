@@ -319,6 +319,8 @@ export interface IncidentSummary {
   updatedAt: string;
   /** For a volunteer's offers: rough distance from their duty base, or null if unknown. */
   roughDistanceM?: number | null;
+  /** For a volunteer's offers (21 Dec, Orders): PENDING until they accept it. */
+  offerOutcome?: OfferOutcome;
 }
 
 export interface PlaceView {

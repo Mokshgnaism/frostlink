@@ -104,10 +104,17 @@ export function RoleStats({ current }: { current: ReturnType<typeof useCurrentAr
   }
   if (!stats.data) return null;
   const data: MyStats = stats.data;
+  // Managers (and the admin) see only what's waiting for them; everyone else sees their own
+  // delivery, helper and reporter boxes (21 Dec).
+  if (isManager) {
+    return (
+      <div className="grid gap-3">
+        <ManagerPanel current={current} />
+      </div>
+    );
+  }
   return (
     <div className="grid gap-3 xl:grid-cols-2">
-      {isManager ? <ManagerPanel current={current} /> : null}
-
       {data.delivery ? (
         <Panel
           title={t('roles.deliveryTitle')}

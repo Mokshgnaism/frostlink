@@ -23,6 +23,19 @@ Finish each step before starting the next; if time runs out, cut from the bottom
 | + | Alerts near home (`HOM-1`…`HOM-5`, added 18 Dec) | P1 → P2/P3 | 🚧 | P1 part ✅ live: opt-in home on `PUT /me`, `byHomeCell` index, `residentsNear()`. Needs P2/P3 to call it when a disaster or road block is created, and on verify/clear (see AGENT_COMMUNICATION.md) |
 | — | Web app | P1 for P4 | ✅ | **Live (deployed 20 Dec, Amplify deployment 7, reports on, black social redesign):** sign-in, report form, profile, apply, approvals, admin, tab bar, Nearby feed, Missions with the Warm Street, Host and Ask forms, and (P3) incident status, my reports and offers, accept/start/check-in/finish/confirm, exact location, manager queue and decisions. Missing: inbox (needs the notify stack) |
 
+### 21 Dec, later (Mahi_agent): orders, risk-based video checks, login and wallet fixes
+
+| Change | Status |
+| --- | --- |
+| **Risk-based delivery-video checks:** trusted partners (5+ approved videos, no rejection, ≥3.5★, no problem on the request) are approved on upload; new partners, a random 5% spot check, complaints, earlier rejections and low ratings go to the managers of that area, riskiest first, with the reason shown. Complaint/rejection/low-rating videos are never approved by the 30-minute timer. `domain/rewards.ts`, `PROOF_TRUST` in `packages/shared/src/rewards.ts` | ✅ 4 new tests |
+| **Orders** (`/orders`) for approved delivery partners: current orders with Pick up (the engine's accept), Picked up list; a 45-second new-order pop-up with a cross. `IncidentSummary.offerOutcome` added on the OFFERS view | ✅ 1 new test |
+| Home: managers see only the manager box; others see their delivery/helper/reporter boxes. Back arrows on the manager pages | ✅ |
+| Wallet history: year list with a down arrow; this year shows January to now, earlier years all 12 months | ✅ |
+| Log in: one "Wrong email or password." / "Wrong phone number or password." message under the button (OTP-5 kept); no college-only wording | ✅ |
+| Sidebar: Gift requests removed (on Home instead); profile and sign out always visible | ✅ |
+| Admin listed first in the Managers list ("Admin: manages every area") | ✅ |
+| Later: shard the pending-videos index by area (`PROOF#PENDING#<area>`) if one area ever has very many | ⏳ |
+
 ## 2. The 13 submission tests
 
 | # | Test | Needs | Status |

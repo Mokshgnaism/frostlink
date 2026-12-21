@@ -25,13 +25,14 @@
     "resend": "Send a new code",
     "changeEmail": "Use a different email",
     "errors": {
-      "email": "Enter an email address, like name@college.ac.in.",
+      "email": "Enter a valid email address.",
       "wrongCode": "That code doesn't match. Check the latest email and try again.",
       "expired": "This code has expired or was already used. Send a new code.",
       "tooMany": "Too many tries. Wait a minute, then send a new code.",
       "network": "Couldn't reach the server. Check your connection and try again.",
       "generic": "Sign-in didn't work. Send a new code and try again.",
-      "wrongPassword": "Email or password is wrong.",
+      "wrongPassword": "Wrong email or password.",
+      "wrongPhoneLogin": "Wrong phone number or password.",
       "exists": "This email already has an account. Log in, or use Forgot password.",
       "weakPassword": "Use at least 12 characters, with a capital letter, a small letter and a number.",
       "mismatch": "The passwords don’t match.",
@@ -39,7 +40,7 @@
       "passwordMissing": "Enter your password.",
       "nameMissing": "Enter your name.",
       "codeMissing": "Enter the 6-digit code from the email.",
-      "identifier": "Enter your email (name@college.ac.in) or phone number (98765 43210).",
+      "identifier": "Enter a valid email or phone number.",
       "phoneInvalid": "Enter a valid phone number for the chosen country.",
       "phoneTaken": "This phone number already has an account. Log in, or use another number.",
       "wrongCodeTryAgain": "That code doesn’t match. Check the email and try again.",
@@ -310,6 +311,7 @@
     "paymentsTitle": "Payments",
     "paymentsBody": "Choose a year to see each month.",
     "allYears": "All years",
+    "chooseYear": "Choose a year",
     "yearTotal": "Total for {{year}}",
     "earned": "Earned {{amount}}",
     "spent": "Spent {{amount}}",
@@ -509,7 +511,8 @@
       "areaIds": "Choose at least one area.",
       "reason": "Give a reason of at least 3 characters."
     },
-    "appointedOn": "Appointed {{date}}"
+    "appointedOn": "Appointed {{date}}",
+    "adminAllAreas": "Admin: manages every area"
   },
   "incidents": {
     "title": "Reports and requests",
@@ -730,6 +733,22 @@
   "time": {
     "ist": "{{time}} IST"
   },
+  "orders": {
+    "title": "Orders",
+    "current": "Current orders",
+    "picked": "Picked up",
+    "noCurrent": "No orders right now. New ones pop up here and on every screen.",
+    "noPicked": "Orders you pick up show here. Open one to give your arrival time.",
+    "pickUp": "Pick up",
+    "picking": "Picking up…",
+    "needBy": "Needed by {{time}}",
+    "alertTitle": "New order nearby",
+    "alertDistance": "about {{km}} km away",
+    "alertView": "See orders",
+    "alertClose": "Close this alert",
+    "alertSeconds_one": "Closes in {{count}} second",
+    "alertSeconds_other": "Closes in {{count}} seconds"
+  },
   "nav": {
     "label": "Main",
     "nearby": "Nearby",
@@ -750,7 +769,8 @@
     "wallet": "Wallet",
     "deliveryVideos": "Delivery videos",
     "payouts": "Payouts",
-    "settings": "Settings"
+    "settings": "Settings",
+    "orders": "Orders"
   },
   "feed": {
     "storiesLabel": "Happening now",
@@ -1132,13 +1152,15 @@
     "tipLength": "Up to 30 seconds (50 MB).",
     "record": "Record or choose a video",
     "uploading": "Uploading",
-    "uploaded": "Video uploaded. A manager checks it within 30 minutes.",
+    "uploaded": "Video uploaded.",
     "wrongType": "Use an MP4, WebM or MOV video.",
     "tooBig": "The video is over 50 MB. Record a shorter one.",
     "privacy": "Only managers watch it. It is deleted for good as soon as it is checked.",
     "waiting": "Waiting for a manager. If nobody checks it by {{time}}, it is approved automatically.",
     "verified": "Verified by a manager. {{fee}} is in your wallet.",
     "verifiedAuto": "Approved automatically after 30 minutes. {{fee}} is in your wallet.",
+    "verifiedTrusted": "Approved at once: your deliveries are trusted. {{fee}} is in your wallet.",
+    "waitingHeld": "Waiting for a manager to check it.",
     "rejected": "A manager rejected this video, so this delivery earns nothing.",
     "seeWallet": "See wallet",
     "state": {
@@ -1147,7 +1169,16 @@
       "REJECTED": "Rejected"
     },
     "queueTitle": "Delivery videos",
-    "queueBody": "Watch each video and approve or reject it. Unchecked videos are approved after 30 minutes. Videos are deleted for good once decided.",
+    "queueBody": "Only videos that need a person are here, riskiest first. Videos from trusted partners are approved automatically. Videos are deleted for good once decided.",
+    "whyLabel": "Why this video needs a check",
+    "heldNote": "Not approved automatically. Approve or reject it.",
+    "why": {
+      "PROBLEM": "Problem reported on this request",
+      "REJECTED_BEFORE": "A video was rejected before",
+      "LOW_RATING": "Low ratings",
+      "NEW_PARTNER": "New partner",
+      "SPOT_CHECK": "Random check"
+    },
     "noneWaiting": "No videos waiting.",
     "byPartner": "{{name}}, {{category}}",
     "autoIn_one": "Approved automatically in {{count}} minute",

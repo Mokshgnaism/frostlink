@@ -29,7 +29,7 @@ import { MarkIntro } from './mark-intro.tsx';
 import { PhoneField } from './phone-field.tsx';
 import { Snowfall } from './snowfall.tsx';
 import { BrandName } from '../../components/ui/brand-name.tsx';
-import { ArrowRightIcon, InfoIcon } from '../../components/ui/icons.tsx';
+import { ArrowRightIcon, InfoIcon, WarningIcon } from '../../components/ui/icons.tsx';
 import { WINTER } from '../../theme.ts';
 
 const RESEND_SECONDS = 60;
@@ -169,6 +169,15 @@ export function SignInPage() {
   function failWith(failure: unknown, wrongPasswordOnDenied = false) {
     const denied = failure instanceof Error && failure.name === 'NotAuthorizedException';
     const key = denied && wrongPasswordOnDenied ? 'wrongPassword' : signInErrorKey(failure);
+    // A wrong email, phone or password on Log in: one message under the Log in button, naming
+    // what they typed (email or phone) but never which part was wrong (OTP-5).
+    if (key === 'wrongPassword' && mode === 'login') {
+      fail(
+        cleanEmail.includes('@') ? 'signIn.errors.wrongPassword' : 'signIn.errors.wrongPhoneLogin',
+        'credentials',
+      );
+      return;
+    }
     fail(`signIn.errors.${key}`);
   }
 
@@ -208,7 +217,8 @@ export function SignInPage() {
   /** Log-in and Forgot password take an email or a phone number in the same box. */
   function checkIdentifier(): boolean {
     if (EmailSchema.safeParse(cleanEmail).success || normalisePhone(cleanEmail)) return true;
-    fail('signIn.errors.identifier', 'email');
+    // Any valid email works (no college-only rule); on Log in the message sits under the button.
+    fail('signIn.errors.identifier', mode === 'login' ? 'credentials' : null);
     return false;
   }
 
@@ -502,6 +512,15 @@ export function SignInPage() {
                   {busy ? t('signIn.loggingIn') : t('signIn.logIn')}
                   {WINTER ? <ArrowRightIcon size={20} /> : null}
                 </Button>
+                {field === 'credentials' && error ? (
+                  <p
+                    role="alert"
+                    className="flex items-center gap-2 text-sm font-semibold text-ember"
+                  >
+                    <WarningIcon size={18} />
+                    {error}
+                  </p>
+                ) : null}
                 <TextButton
                   onClick={() => {
                     go('forgot');

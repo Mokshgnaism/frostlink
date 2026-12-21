@@ -410,6 +410,11 @@ describe('admin: managers and areas', () => {
     expect(result.manager).toMatchObject({ userId: MEMBER_ID, areaIds: [AREA], group: 'NSS unit' });
     expect((await areas.get(AREA))?.managers).toEqual({ [MEMBER_ID]: 'NSS unit' });
     expect((await listManagers(ports)).items.map((m) => m.userId)).toEqual([MEMBER_ID]);
+    // The admin asking is listed first, for every area, marked as the admin (21 Dec).
+    const asAdmin = await listManagers(ports, await fresh(ADMIN_ID));
+    expect(asAdmin.items[0]).toMatchObject({ userId: ADMIN_ID, isAdmin: true });
+    expect(asAdmin.items[0]?.areaIds).toContain(AREA);
+    expect(asAdmin.items.map((m) => m.userId)).toEqual([ADMIN_ID, MEMBER_ID]);
   });
 
   it('warns when an area has fewer than two managers', async () => {

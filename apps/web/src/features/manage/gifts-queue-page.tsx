@@ -21,7 +21,7 @@ export function GiftsQueuePage() {
   const done = items.filter((item) => item.state !== 'PENDING');
 
   return (
-    <Screen tabs title={t('gifts.queueTitle')}>
+    <Screen tabs back="/" title={t('gifts.queueTitle')}>
       <div className="max-w-3xl">
         <p className="text-haze">{t('gifts.queueBody')}</p>
         {decide.error ? (
