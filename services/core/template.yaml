@@ -106,6 +106,7 @@ Resources:
         EmailSendingAccount: DEVELOPER
         From: !Sub FrostLink <${SesFromEmail}>
         SourceArn: !Ref SesIdentityArn
+        ConfigurationSet: !Ref AuthMailConfigurationSet
       DeletionProtection: !If [IsDev, INACTIVE, ACTIVE]
 
   UserPoolDomain:
@@ -115,6 +116,54 @@ Resources:
       Domain: !Sub frostlink-${Stage}-${AWS::AccountId}
       UserPoolId: !Ref UserPool
       ManagedLoginVersion: 2
+
+  # Code-email delivery events (22 Dec): every sign-up, email-change and sign-in code email goes
+  # through this set, and its bounces, complaints, rejects and delays are written to the log group
+  # below with the receiving server's reason (e.g. Gmail's). Addresses appear there, so it keeps
+  # only 14 days. SES already blocks addresses that bounce (account suppression list).
+  AuthMailConfigurationSet:
+    Type: AWS::SES::ConfigurationSet
+    Properties:
+      Name: !Sub frostlink-${Stage}-auth-mail
+
+  AuthMailEventDestination:
+    Type: AWS::SES::ConfigurationSetEventDestination
+    Properties:
+      ConfigurationSetName: !Ref AuthMailConfigurationSet
+      EventDestination:
+        Name: to-eventbridge
+        Enabled: true
+        MatchingEventTypes: [BOUNCE, COMPLAINT, REJECT, DELIVERY, DELIVERY_DELAY]
+        EventBridgeDestination:
+          EventBusArn: !Sub arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:event-bus/default
+
+  AuthMailEventsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/events/frostlink-${Stage}-auth-mail
+      RetentionInDays: 14
+
+  AuthMailEventsLogPolicy:
+    Type: AWS::Logs::ResourcePolicy
+    Properties:
+      PolicyName: !Sub frostlink-${Stage}-auth-mail-events
+      PolicyDocument: !Sub >-
+        {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":["events.amazonaws.com","delivery.logs.amazonaws.com"]},"Action":["logs:CreateLogStream","logs:PutLogEvents"],"Resource":"${AuthMailEventsLogGroup.Arn}"}]}
+
+  AuthMailEventsRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub frostlink-${Stage}-auth-mail-events
+      Description: SES delivery events for FrostLink code emails, into CloudWatch Logs
+      EventPattern:
+        source: [aws.ses]
+        detail:
+          mail:
+            tags:
+              ses:configuration-set: [!Ref AuthMailConfigurationSet]
+      Targets:
+        - Id: auth-mail-log
+          Arn: !GetAtt AuthMailEventsLogGroup.Arn
 
   # FrostLink's own 6-digit sign-in code for "Forgot password" (21 Dec): Cognito's built-in
   # email code is 8 digits. Define decides the next step, Create emails the code through SES,
@@ -143,12 +192,15 @@ Resources:
       Environment:
         Variables:
           SES_FROM_EMAIL: !Ref SesFromEmail
+          SES_CONFIGURATION_SET: !Ref AuthMailConfigurationSet
       Policies:
         - Statement:
             - Effect: Allow
               Action: ses:SendEmail
               # The sender's identity, plus (while SES is in sandbox) the verified recipients'.
-              Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*
+              Resource:
+                - !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*
+                - !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${AuthMailConfigurationSet}
       Events:
         CognitoCreate:
           Type: Cognito

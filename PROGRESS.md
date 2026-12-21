@@ -116,6 +116,7 @@ Newest first. Add every problem that cost more than ten minutes, so nobody hits 
 
 | When | Problem | Fix or workaround |
 | --- | --- | --- |
+| 2026-12-22 | Sign-in codes reach college addresses but Gmail bounces them, even with SES production access | Sender is a college address with no DKIM/SPF alignment for FrostLink. Added delivery-event logging and clear errors; the fix is a FrostLink-owned domain with Easy DKIM + custom MAIL FROM (`scripts/email-domain.ts`), waiting on the humans to buy one |
 | 2026-12-21 | Volunteers never got jobs: nobody was on duty, and reports outside the only 1.5 km area went straight to the managers | Search by distance from the report (10/20/30 km), not by area; duty switch that lasts until approval expiry |
 | 2026-12-21 | `PUT /tracking` failed with AccessDenied on the idempotency table | Every write route claims an idempotency key: added `IdempotencyAccessPolicy` to the location function |
 | 2026-12-21 | Core deploy rolled back: Amazon Location refuses to change an API key used in the last 7 days | Added `ForceUpdate: true` to `MapKey`; the key value stays the same. Also `sam build` hit "Access is denied" on `.aws-sam/build` (OneDrive lock): delete that folder and build again |

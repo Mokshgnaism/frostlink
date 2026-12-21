@@ -44,7 +44,8 @@ export type SignInErrorKey =
   | 'notConfirmed'
   | 'phoneTaken'
   | 'phoneInvalid'
-  | 'identifier';
+  | 'identifier'
+  | 'codeNotSent';
 
 export function signInErrorKey(error: unknown): SignInErrorKey {
   const name = error instanceof Error ? error.name : '';
@@ -58,7 +59,11 @@ export function signInErrorKey(error: unknown): SignInErrorKey {
   if (name === 'UserLambdaValidationException' && error instanceof Error) {
     if (error.message.includes('PHONE_TAKEN')) return 'phoneTaken';
     if (error.message.includes('PHONE_INVALID')) return 'phoneInvalid';
+    // 22 Dec: the sign-in code email failed (create-auth-challenge).
+    if (error.message.includes('could not be sent')) return 'codeNotSent';
   }
+  // Cognito's own code email (sign-up, email change) could not be delivered.
+  if (name === 'CodeDeliveryFailureException') return 'codeNotSent';
   if (name === 'ExpiredCodeException' || name === 'NotAuthorizedException') return 'expired';
   if (name === 'LimitExceededException' || name === 'TooManyRequestsException') return 'tooMany';
   if (name === 'NetworkError' || (error instanceof TypeError && /fetch/i.test(error.message))) {

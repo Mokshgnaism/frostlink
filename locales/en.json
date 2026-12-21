@@ -29,6 +29,7 @@
       "wrongCode": "That code doesn't match. Check the latest email and try again.",
       "expired": "This code has expired or was already used. Send a new code.",
       "tooMany": "Too many tries. Wait a minute, then send a new code.",
+      "codeNotSent": "We couldn't send the code to this email. Check the address for typos, or try another email.",
       "network": "Couldn't reach the server. Check your connection and try again.",
       "generic": "Sign-in didn't work. Send a new code and try again.",
       "wrongPassword": "Wrong email or password.",
